@@ -984,6 +984,12 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 }
 </style>
 
+
+<style id="hide-duplicate-logbook-toolbar">
+/* Hide only the duplicate Logbook quick-filter row above the Portfolio table.
+   Keep the actual Logbook section and all filter handlers/data logic intact. */
+.logbook-filter-row.logbook-filter-duplicate{display:none!important}
+</style>
 </head>
 <body>
 <header class="top"><div class="header-overlay"><div class="header-subtitle">ADMIN / SUPERVISOR PORTFOLIO &amp; DAILY CONTROL PANEL</div><div class="header-login">Logged in: {{ supervisor_name }} ({{ supervisor_id }}){% if not can_manage %} · VIEW ONLY{% endif %}</div></div></header>
