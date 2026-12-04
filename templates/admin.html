@@ -5113,26 +5113,73 @@ function searchClientFromQuickBox(){
 }
 async function deleteClientPortfolioFromQuickBox(){
   const input=document.getElementById('quickClientIdSearch');
-  const clientId=(input?.value||'').trim();
-  if(!clientId){alert('Enter a Client ID in the Search Client ID box first.');input?.focus();return;}
+  const clientId=String(input?.value||'').trim();
+  if(!clientId){
+    alert('Enter a Client ID in the Search Client ID box first.');
+    input?.focus();
+    return;
+  }
+
   const wanted=clientId.toUpperCase();
-  const matchingRows=[...document.querySelectorAll('#portfolioTable tbody tr')].filter(row=>{
-    const rowClient=String(row.dataset.client||row.cells[1]?.textContent||'').trim().toUpperCase();
+  const table=document.getElementById('portfolioTable');
+  if(!table){
+    alert('Portfolio table not found.');
+    return;
+  }
+
+  // Match the exact Client ID across the complete table, not only visible rows.
+  const matchingRows=[...table.querySelectorAll('tbody tr')].filter(row=>{
+    const rowClient=String(row.dataset.client||row.cells[1]?.textContent||'')
+      .trim().toUpperCase();
     return rowClient===wanted;
   });
-  if(!matchingRows.length){alert('No portfolio records found for Client ID: '+clientId);return;}
-  const ids=matchingRows.map(row=>row.dataset.id||row.dataset.portfolioId).filter(Boolean);
-  if(!ids.length){alert('No valid portfolio record IDs found for Client ID: '+clientId);return;}
-  if(!confirm('Delete ONLY the complete portfolio of Client ID '+clientId+' ('+ids.length+' record(s))?\n\nNo other client portfolios will be deleted. This cannot be undone.'))return;
+
+  if(!matchingRows.length){
+    alert('No portfolio records found for Client ID: '+clientId);
+    return;
+  }
+
+  // Do not send a partial deletion if any matching row has no usable record ID.
+  const ids=matchingRows.map(row=>
+    String(row.dataset.id||row.dataset.portfolioId||'').trim()
+  );
+  if(ids.some(id=>!id)){
+    alert('Could not identify every portfolio record for Client ID: '+clientId+
+      '. No records were deleted. Please check the portfolio IDs.');
+    return;
+  }
+
+  const uniqueIds=[...new Set(ids)];
+  if(!confirm(
+    'Delete ONLY the complete portfolio of Client ID '+clientId+
+    ' ('+uniqueIds.length+' record(s))?\n\n'+
+    'Only this exact Client ID will be deleted. Other client portfolios will remain untouched. This cannot be undone.'
+  )) return;
+
   try{
     const response=await fetch('/api/holdings/delete-selected',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})
+      method:'POST',
+      credentials:'same-origin',
+      cache:'no-store',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ids:uniqueIds})
     });
-    const result=await response.json();
-    if(!result.success){alert(result.message||result.error||'Client portfolio delete failed');return;}
-    alert('Portfolio deleted for Client ID: '+clientId);
+
+    let result={};
+    try{ result=await response.json(); }
+    catch(_){ throw new Error('Server returned an unreadable response (HTTP '+response.status+').'); }
+
+    if(!response.ok||!result.success){
+      alert(result.message||result.error||
+        ('Client portfolio delete failed (HTTP '+response.status+').'));
+      return;
+    }
+
+    alert(result.message||('Portfolio deleted for Client ID: '+clientId));
     location.reload();
-  }catch(error){alert('Client portfolio delete failed: '+error.message);}
+  }catch(error){
+    alert('Client portfolio delete failed: '+error.message);
+  }
 }
 </script>
 
