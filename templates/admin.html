@@ -1397,8 +1397,202 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     </div>
   </header>
   <main class="m-body">
-    <input id="mClientSearch" type="hidden" value="">
-    <input id="mSymbolSearch" type="hidden" value="">
+    <style id="mobile-top-controls-v5">
+      @media (max-width:700px){
+        .m-top-controls-wrap{
+          background:#ffffff;
+          border:1px solid #d4e0ee;
+          border-radius:10px;
+          padding:8px;
+          margin:0 0 8px 0;
+          display:flex;
+          flex-direction:column;
+          gap:6px;
+        }
+        .m-top-search-row{
+          display:flex;
+          align-items:center;
+          gap:4px;
+          flex-wrap:nowrap;
+        }
+        .m-top-search-row input{
+          min-width:0;
+          flex:1 1 78px;
+          height:28px;
+          padding:0 7px;
+          border:1px solid #cbdced;
+          border-radius:7px;
+          font-size:11px;
+          font-weight:700;
+          color:#052d70;
+          background:#ffffff;
+          outline:none;
+        }
+        .m-top-search-row input:focus{
+          border-color:#0b55b5;
+          box-shadow:0 0 0 2px rgba(11,85,181,0.12);
+        }
+        .m-mini-btn{
+          height:28px;
+          padding:0 6px;
+          border:1px solid #cbdced;
+          border-radius:7px;
+          background:#eef5ff;
+          color:#052d70;
+          font-size:9.5px;
+          font-weight:800;
+          letter-spacing:0.2px;
+          white-space:nowrap;
+          cursor:pointer;
+          flex-shrink:0;
+          display:inline-flex;
+          align-items:center;
+          justify-content:center;
+        }
+        .m-mini-btn.m-btn-hide{
+          background:#fff1f2;
+          border-color:#fecdd3;
+          color:#be123c;
+        }
+        .m-mini-btn.m-btn-hidden-mgr{
+          background:#052d70;
+          border-color:#052d70;
+          color:#ffffff;
+        }
+        .m-mini-btn.active{
+          background:#0b55b5;
+          border-color:#0b55b5;
+          color:#ffffff;
+        }
+        .m-hidden-mgr-bar{
+          display:none;
+          background:#f8fbff;
+          border:1px solid #d4e0ee;
+          border-radius:8px;
+          padding:6px;
+          flex-direction:column;
+          gap:6px;
+        }
+        .m-hidden-mgr-bar.show{
+          display:flex;
+        }
+        .m-hidden-mgr-top{
+          display:flex;
+          align-items:center;
+          gap:4px;
+        }
+        .m-hidden-mgr-top input{
+          min-width:0;
+          flex:1 1 auto;
+          height:26px;
+          padding:0 7px;
+          border:1px solid #cbdced;
+          border-radius:6px;
+          font-size:11px;
+          color:#052d70;
+          background:#fff;
+        }
+        .m-hidden-mgr-actions{
+          display:flex;
+          align-items:center;
+          gap:4px;
+          flex-wrap:wrap;
+        }
+        .m-quick-scroll-row{
+          display:flex;
+          align-items:center;
+          gap:4px;
+          overflow-x:auto;
+          -webkit-overflow-scrolling:touch;
+          scrollbar-width:none;
+        }
+        .m-quick-scroll-row::-webkit-scrollbar{
+          display:none;
+        }
+        .m-chip-link{
+          height:24px;
+          padding:0 7px;
+          border-radius:6px;
+          border:1px solid #cbdced;
+          background:#f4f8fd;
+          color:#052d70;
+          font-size:10px;
+          font-weight:800;
+          text-decoration:none;
+          display:inline-flex;
+          align-items:center;
+          justify-content:center;
+          white-space:nowrap;
+          flex-shrink:0;
+          cursor:pointer;
+        }
+        .m-chip-link.m-slab-link{
+          background:#fef9c3;
+          border-color:#fde047;
+          color:#854d0e;
+        }
+        .m-chip-link.active{
+          background:#0b55b5 !important;
+          border-color:#0b55b5 !important;
+          color:#ffffff !important;
+        }
+        .m-chip-link.m-chip-reset{
+          background:#fee2e2;
+          border-color:#fecaca;
+          color:#b91c1c;
+        }
+      }
+    </style>
+
+    <div class="m-top-controls-wrap" aria-label="Mobile Portfolio Search and Quick Filters">
+      <!-- Row 1: Client ID Search, Symbol Search, Small Action Buttons & Hidden Management Toggle -->
+      <div class="m-top-search-row">
+        <input id="mClientSearch" type="search" placeholder="Client ID" oninput="mFilter()" autocomplete="off">
+        <input id="mSymbolSearch" type="search" placeholder="Symbol" oninput="mFilter()" autocomplete="off">
+        <button type="button" class="m-mini-btn" onclick="mSelect10()">SEL 10</button>
+        <button type="button" class="m-mini-btn m-btn-hide" onclick="mHideSelected()">HIDE</button>
+        <button type="button" class="m-mini-btn m-btn-hidden-mgr" id="mHiddenMgrToggleBtn" onclick="mToggleHiddenMgr()">
+          HIDDEN (<span id="mTopHiddenCount">0</span>)
+        </button>
+      </div>
+
+      <!-- Expandable Hidden Management Search & Controls -->
+      <div class="m-hidden-mgr-bar" id="mHiddenMgrBar">
+        <div class="m-hidden-mgr-top">
+          <input id="mHiddenSearchInput" type="search" placeholder="Search hidden Client ID or Symbol..." oninput="mRender()">
+          <button type="button" class="m-mini-btn" onclick="mClearHiddenSearch()">CLR</button>
+        </div>
+        <div class="m-hidden-mgr-actions">
+          <button type="button" class="m-mini-btn" id="mModeVisibleBtn" onclick="mSetViewModeInline('all')">VISIBLE ONLY</button>
+          <button type="button" class="m-mini-btn" id="mModeOnlyHiddenBtn" onclick="mSetViewModeInline('hidden')">ONLY HIDDEN</button>
+          <button type="button" class="m-mini-btn" id="mModeAllIncBtn" onclick="mSetViewModeInline('allIncludingHidden')">SHOW ALL</button>
+          <button type="button" class="m-mini-btn m-btn-hide" onclick="mHideRemoveInline()">UNHIDE ALL</button>
+        </div>
+      </div>
+
+      <!-- Row 2: Client ID Prefix Buttons & Links (10, 12, 13, 01, 03, 04, 23) -->
+      <div class="m-quick-scroll-row" id="mPrefixButtonRow">
+        <a href="?m_prefix=10" data-m-prefix="10" class="m-chip-link" onclick="mTogglePrefixFilter(event,'10')">10</a>
+        <a href="?m_prefix=12" data-m-prefix="12" class="m-chip-link" onclick="mTogglePrefixFilter(event,'12')">12</a>
+        <a href="?m_prefix=13" data-m-prefix="13" class="m-chip-link" onclick="mTogglePrefixFilter(event,'13')">13</a>
+        <a href="?m_prefix=01" data-m-prefix="01" class="m-chip-link" onclick="mTogglePrefixFilter(event,'01')">01</a>
+        <a href="?m_prefix=03" data-m-prefix="03" class="m-chip-link" onclick="mTogglePrefixFilter(event,'03')">03</a>
+        <a href="?m_prefix=04" data-m-prefix="04" class="m-chip-link" onclick="mTogglePrefixFilter(event,'04')">04</a>
+        <a href="?m_prefix=23" data-m-prefix="23" class="m-chip-link" onclick="mTogglePrefixFilter(event,'23')">23</a>
+        <button type="button" class="m-chip-link m-chip-reset" onclick="mResetTopFilters()">ALL</button>
+      </div>
+
+      <!-- Row 3: Investment Slab Buttons & Links (0, 0-1, 1-5, 5-10, 10-25, 25-50) -->
+      <div class="m-quick-scroll-row" id="mSlabButtonRow">
+        <a href="?m_slab=0" data-m-slab="0" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'0')">0</a>
+        <a href="?m_slab=0-1" data-m-slab="0-1" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'0-1')">0-1</a>
+        <a href="?m_slab=1-5" data-m-slab="1-5" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'1-5')">1-5</a>
+        <a href="?m_slab=5-10" data-m-slab="5-10" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'5-10')">5-10</a>
+        <a href="?m_slab=10-25" data-m-slab="10-25" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'10-25')">10-25</a>
+        <a href="?m_slab=25-50" data-m-slab="25-50" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'25-50')">25-50</a>
+      </div>
+    </div>
+
     <div class="m-list-wrap">
       <div class="m-list">
         <div class="m-head-row-table">
@@ -1512,30 +1706,152 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 (function(){
  const rows=[...document.querySelectorAll('#portfolioTable tbody tr')].map((r,i)=>({r,i,client:(r.dataset.client||'').toUpperCase(),symbol:(r.dataset.symbol||'').toUpperCase(),mtm:Number(r.querySelector('[data-mtm]')?.dataset.mtm||0),ltp:r.cells[6]?.innerText.trim()||'-',qty:r.cells[7]?.innerText.trim()||'-',buy:r.cells[8]?.innerText.trim()||'-',product:r.cells[3]?.innerText.trim()||'-',exchange:r.cells[4]?.innerText.trim()||'-',date:r.cells[10]?.innerText.trim()||'-'}));
  window._mRows=rows;
+ let mActivePrefix='';
+ let mActiveSlab='';
+ (function initMobileUrlFilters(){
+   try{
+     const sp=new URLSearchParams(window.location.search);
+     if(sp.get('m_prefix')) mActivePrefix=String(sp.get('m_prefix')).trim().toUpperCase();
+     if(sp.get('m_slab')) mActiveSlab=String(sp.get('m_slab')).trim();
+   }catch(_){}
+ })();
+ function mBuildClientInvTotals(){
+   const totals={};
+   rows.forEach(x=>{
+     const inv=(Number(String(x.qty).replace(/,/g,''))||0)*(Number(String(x.buy).replace(/,/g,''))||0);
+     totals[x.client]=(totals[x.client]||0)+inv;
+   });
+   return totals;
+ }
+ function mMatchesPrefix(clientUpper, prefix){
+   if(!prefix) return true;
+   if(prefix==='01') return clientUpper.startsWith('1301') || clientUpper.startsWith('01');
+   if(prefix==='03') return clientUpper.startsWith('1303') || clientUpper.startsWith('03');
+   if(prefix==='04') return clientUpper.startsWith('1304') || clientUpper.startsWith('04');
+   return clientUpper.startsWith(prefix);
+ }
+ function mMatchesSlab(totalInvRupees, slab){
+   if(!slab) return true;
+   const lakhs=totalInvRupees/100000;
+   if(slab==='0') return totalInvRupees<=0;
+   if(slab==='0-1') return lakhs>0 && lakhs<=1;
+   if(slab==='1-5') return lakhs>1 && lakhs<=5;
+   if(slab==='5-10') return lakhs>5 && lakhs<=10;
+   if(slab==='10-25') return lakhs>10 && lakhs<=25;
+   if(slab==='25-50') return lakhs>25 && lakhs<=50;
+   return true;
+ }
+ function mSyncQuickFilterUi(){
+   document.querySelectorAll('[data-m-prefix]').forEach(el=>{
+     el.classList.toggle('active', (el.dataset.mPrefix||'').toUpperCase()===mActivePrefix);
+   });
+   document.querySelectorAll('[data-m-slab]').forEach(el=>{
+     el.classList.toggle('active', (el.dataset.mSlab||'')===mActiveSlab);
+   });
+   const mode=localStorage.getItem('lm_mobile_view_mode')||'all';
+   const bVis=document.getElementById('mModeVisibleBtn');
+   const bHid=document.getElementById('mModeOnlyHiddenBtn');
+   const bAll=document.getElementById('mModeAllIncBtn');
+   if(bVis) bVis.classList.toggle('active', mode==='all');
+   if(bHid) bHid.classList.toggle('active', mode==='hidden');
+   if(bAll) bAll.classList.toggle('active', mode==='allIncludingHidden');
+   try{
+     const u=new URL(window.location.href);
+     if(mActivePrefix) u.searchParams.set('m_prefix', mActivePrefix);
+     else u.searchParams.delete('m_prefix');
+     if(mActiveSlab) u.searchParams.set('m_slab', mActiveSlab);
+     else u.searchParams.delete('m_slab');
+     window.history.replaceState({}, '', u);
+   }catch(_){}
+ }
+ window.mToggleHiddenMgr=function(){
+   const bar=document.getElementById('mHiddenMgrBar');
+   if(!bar) return;
+   const willShow=!bar.classList.contains('show');
+   bar.classList.toggle('show', willShow);
+   if(willShow){
+     const inp=document.getElementById('mHiddenSearchInput');
+     if(inp) inp.focus();
+   }
+ };
+ window.mClearHiddenSearch=function(){
+   const inp=document.getElementById('mHiddenSearchInput');
+   if(inp) inp.value='';
+   mRender();
+ };
+ window.mSetViewModeInline=function(mode){
+   localStorage.setItem('lm_mobile_view_mode', mode);
+   mRender();
+ };
+ window.mHideRemoveInline=function(){
+   localStorage.setItem('lm_mobile_hidden_rows','[]');
+   localStorage.setItem('lm_mobile_view_mode','all');
+   const inp=document.getElementById('mHiddenSearchInput');
+   if(inp) inp.value='';
+   mRender();
+ };
+ window.mTogglePrefixFilter=function(e, prefix){
+   if(e) e.preventDefault();
+   const p=String(prefix||'').trim().toUpperCase();
+   mActivePrefix=(mActivePrefix===p)?'':p;
+   mRender();
+ };
+ window.mToggleSlabFilter=function(e, slab){
+   if(e) e.preventDefault();
+   const s=String(slab||'').trim();
+   mActiveSlab=(mActiveSlab===s)?'':s;
+   mRender();
+ };
+ window.mResetTopFilters=function(){
+   mActivePrefix='';
+   mActiveSlab='';
+   const cs=document.getElementById('mClientSearch'); if(cs) cs.value='';
+   const ss=document.getElementById('mSymbolSearch'); if(ss) ss.value='';
+   const hs=document.getElementById('mHiddenSearchInput'); if(hs) hs.value='';
+   localStorage.setItem('lm_mobile_view_mode','all');
+   mRender();
+ };
  window.mRender=function(){
    const q=(document.getElementById('mClientSearch').value||'').trim().toUpperCase();
    const sq=(document.getElementById('mSymbolSearch').value||'').trim().toUpperCase();
    const drawerQ=(document.getElementById('mDrawerSearch')?.value||'').trim().toUpperCase();
+   const hiddenQ=(document.getElementById('mHiddenSearchInput')?.value||'').trim().toUpperCase();
    const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');
    const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');
    const viewMode=localStorage.getItem('lm_mobile_view_mode')||'all';
+   const clientInvTotals=mBuildClientInvTotals();
    const hc=document.getElementById('mHiddenCount'); if(hc) hc.textContent=hidden.length;
+   const thc=document.getElementById('mTopHiddenCount'); if(thc) thc.textContent=hidden.length;
    const tc=document.getElementById('mTotalRows'); if(tc) tc.textContent=rows.length;
    const fc=document.getElementById('mFocusedRows'); if(fc) fc.textContent=selected.filter(i=>!hidden.includes(i)).length;
+   mSyncQuickFilterUi();
    const list=document.getElementById('mListRows'); list.innerHTML='';
-   rows.slice().sort((a,b)=>b.mtm-a.mtm).filter(x=>{
+   const rowMatches=function(x, checkMode){
      const isHidden=hidden.includes(x.i);
      const isFocused=selected.includes(x.i)&&!isHidden;
-     const modeOk=viewMode==='hidden'?isHidden:(viewMode==='focus'?isFocused:(viewMode==='allIncludingHidden'?true:!isHidden));
-     const multi=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase()); const multiOk=!multi.length||multi.includes(x.client); const drawerMatch=!drawerQ||x.client.includes(drawerQ)||x.symbol.includes(drawerQ); return modeOk&&multiOk&&drawerMatch&&(!q||x.client.includes(q))&&(!sq||x.symbol.includes(sq));
-   }).slice(0,100).forEach(x=>{
+     const modeOk=!checkMode || (viewMode==='hidden'?isHidden:(viewMode==='focus'?isFocused:(viewMode==='allIncludingHidden'?true:!isHidden)));
+     const multi=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase());
+     const multiOk=!multi.length||multi.includes(x.client);
+     const drawerMatch=!drawerQ||x.client.includes(drawerQ)||x.symbol.includes(drawerQ);
+     const hiddenSearchMatch=!hiddenQ||x.client.includes(hiddenQ)||x.symbol.includes(hiddenQ);
+     const prefixOk=mMatchesPrefix(x.client, mActivePrefix);
+     const slabOk=mMatchesSlab(clientInvTotals[x.client]||0, mActiveSlab);
+     return modeOk&&multiOk&&drawerMatch&&hiddenSearchMatch&&prefixOk&&slabOk&&(!q||x.client.includes(q))&&(!sq||x.symbol.includes(sq));
+   };
+   rows.slice().sort((a,b)=>b.mtm-a.mtm).filter(x=>rowMatches(x,true)).slice(0,100).forEach(x=>{
      const d=document.createElement('div');d.className='m-row';d.dataset.idx=x.i;
      const mtm=(x.mtm>=0?'+ ₹ ':'- ₹ ')+Math.abs(x.mtm).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
      d.innerHTML='<button type="button" class="m-select" aria-label="Select '+esc(x.client)+' '+esc(x.symbol)+'" onclick="event.stopPropagation();mToggleRow('+x.i+',this)"></button><div class="m-cell">'+esc(x.client)+'</div><div class="m-cell m-symbol">'+esc(x.symbol)+'</div><div class="m-cell m-mtm '+(x.mtm>=0?'m-profit':'m-loss')+'">'+mtm+'</div><div class="m-cell">'+esc(x.qty)+'</div><div class="m-cell m-ltp">'+esc(x.ltp)+'</div><div class="m-cell m-buy">₹ '+esc(x.buy)+'</div><div class="m-cell m-product">'+esc(x.product)+'<span class="m-date-inline">'+esc(x.date)+'</span></div>';
      if(selected.includes(x.i)) d.classList.add('m-selected');
      d.onclick=()=>mOpenDetail(x);list.appendChild(d);
    });
-   const multi=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase()); const multiOkForTotals=x=>!multi.length||multi.includes(x.client); const active=rows.filter(x=>(viewMode==='allIncludingHidden'||!hidden.includes(x.i))&&multiOkForTotals(x)&&(!drawerQ||x.client.includes(drawerQ)||x.symbol.includes(drawerQ))&&(!q||x.client.includes(q))&&(!sq||x.symbol.includes(sq))); const totalMtm=active.reduce((sum,x)=>sum+x.mtm,0); const totalInvestment=active.reduce((sum,x)=>sum+(Number(String(x.qty).replace(/,/g,''))||0)*(Number(String(x.buy).replace(/,/g,''))||0),0); const totalChange=totalInvestment?((totalMtm/totalInvestment)*100):0; document.getElementById('mLtp').textContent=(totalMtm>=0?'+ ₹ ':'- ₹ ')+Math.abs(totalMtm).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); document.getElementById('mBuy').textContent='₹ '+totalInvestment.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); document.getElementById('mDown').textContent=(totalChange>=0?'+':'')+totalChange.toFixed(2)+'%';
+   const active=rows.filter(x=>(viewMode==='allIncludingHidden'||!hidden.includes(x.i))&&rowMatches(x,false));
+   const totalMtm=active.reduce((sum,x)=>sum+x.mtm,0);
+   const totalInvestment=active.reduce((sum,x)=>sum+(Number(String(x.qty).replace(/,/g,''))||0)*(Number(String(x.buy).replace(/,/g,''))||0),0);
+   const totalChange=totalInvestment?((totalMtm/totalInvestment)*100):0;
+   document.getElementById('mLtp').textContent=(totalMtm>=0?'+ ₹ ':'- ₹ ')+Math.abs(totalMtm).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+   document.getElementById('mBuy').textContent='₹ '+totalInvestment.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+   document.getElementById('mDown').textContent=(totalChange>=0?'+':'')+totalChange.toFixed(2)+'%';
  };
  window.mFilter=mRender;
  window.mToggleRow=function(idx,btn){let selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');if(selected.includes(idx)){selected=selected.filter(i=>i!==idx)}else{selected.push(idx)}localStorage.setItem('lm_mobile_selected_rows',JSON.stringify(selected));mRender();};
