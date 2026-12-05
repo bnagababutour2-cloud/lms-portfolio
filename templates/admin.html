@@ -1622,7 +1622,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       </div>
     </div>
     <section class="m-analytics-card" id="mAnalyticsCard">
-      <div class="m-analytics-heading"><div><b>CLIENT PORTFOLIO ANALYTICS</b><small>Search a client to view live portfolio charts</small></div><button type="button" onclick="mLoadAnalytics()">REFRESH</button></div>
+      <div class="m-analytics-heading"><div><b>CLIENT PORTFOLIO ANALYTICS</b><small>Search a client to view live portfolio charts</small></div><button type="button" onclick="mLoadAnalytics(true)">REFRESH</button></div>
       <div class="m-analytics-search"><input id="mAnalyticsClient" placeholder="Enter Client ID"><button type="button" onclick="mLoadAnalytics()">VIEW</button></div>
       <div class="m-analytics-kpis">
         <div><small>INVESTMENT</small><b id="mAnaInvestment">—</b></div><div><small>UNREALIZED P/L</small><b id="mAnaPnl">—</b></div><div><small>COMPANIES</small><b id="mAnaCompanies">—</b></div>
@@ -1982,34 +1982,165 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
      .filter(x=>kind==='profit'?Number(x.value)>0:(kind==='loss'?Number(x.value)<0:Number(x.value)!==0))
      .sort((a,b)=>Math.abs(Number(b.value)||0)-Math.abs(Number(a.value)||0));
    const total=clean.reduce((n,x)=>n+Math.abs(Number(x.value)||0),0);
-   if(!total){donut.style.background='#e8eef5';donut.querySelector('span').textContent='No data';legend.textContent=kind==='profit'?'No profit positions.':(kind==='loss'?'No loss positions.':'No data available.');return;}
+   if(!total){
+     donut.style.background='#e8eef5';
+     const sp=donut.querySelector('span');if(sp)sp.textContent='No data';
+     legend.textContent=kind==='profit'?'No profit positions.':(kind==='loss'?'No loss positions.':'No data available.');
+     return;
+   }
    const pickColor=(x,i)=>kind==='profit'?profitShades[i%profitShades.length]:(kind==='loss'?lossShades[i%lossShades.length]:(kind==='pnl'?(Number(x.value)>=0?'#16a05a':'#d62828'):colors[i%colors.length]));
    let pos=0;const stops=[];
-   clean.forEach((x,i)=>{const pct=Math.abs(Number(x.value)||0)/total*100;const color=pickColor(x,i);stops.push(color+' '+pos+'% '+(pos+pct)+'%');pos+=pct;});
+   clean.forEach((x,i)=>{
+     const pct=Math.abs(Number(x.value)||0)/total*100;
+     const color=pickColor(x,i);
+     stops.push(color+' '+pos.toFixed(2)+'% '+(pos+pct).toFixed(2)+'%');
+     pos+=pct;
+   });
    donut.style.background='conic-gradient('+stops.join(',')+')';
    const center=kind==='pnl'?clean.reduce((n,x)=>n+Number(x.value||0),0):total;
    const prefix=kind==='profit'?'+₹ ':(kind==='loss'?'−₹ ':'₹ ');
-   donut.querySelector('span').textContent=prefix+Math.abs(center).toLocaleString('en-IN',{maximumFractionDigits:0});
-   legend.innerHTML=clean.map((x,i)=>{const color=pickColor(x,i);return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+color+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b style="color:'+(kind==='profit'?'#128a43':(kind==='loss'?'#d62828':'inherit'))+'">'+prefix+Math.abs(Number(x.value)||0).toLocaleString('en-IN',{maximumFractionDigits:0})+'</b></div>';}).join('');
+   const sp=donut.querySelector('span');
+   if(sp)sp.textContent=prefix+Math.abs(center).toLocaleString('en-IN',{maximumFractionDigits:0});
+   legend.innerHTML=clean.map((x,i)=>{
+     const color=pickColor(x,i);
+     const pct=((Math.abs(Number(x.value)||0)/total)*100).toFixed(1);
+     return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+color+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b style="color:'+(kind==='profit'?'#128a43':(kind==='loss'?'#d62828':'inherit'))+'">'+prefix+Math.abs(Number(x.value)||0).toLocaleString('en-IN',{maximumFractionDigits:0})+' ('+pct+'%)</b></div>';
+   }).join('');
  };
- window.mLoadSelectedClientAnalytics=async function(ids){
+ const _mAnalyticsCache=new Map();
+ let _mAnalyticsSeq=0;
+ function _mBuildLocalClientAnalytics(ids){
+   const wanted=new Set(ids.map(x=>String(x||'').trim().toUpperCase()).filter(Boolean));
+   const domRows=[...document.querySelectorAll('#portfolioTable tbody tr')].filter(r=>{
+     const cid=String(r.dataset.client||r.cells[1]?.textContent||'').trim().toUpperCase();
+     return wanted.has(cid);
+   });
+   const companiesMap=new Map(),industriesMap=new Map(),capsMap=new Map();
+   const uniqueDates=new Set();
+   let totalInvestment=0,totalPnl=0;
+   const parseNum=v=>{const n=Number(String(v??'').replace(/[,₹\s]/g,''));return Number.isFinite(n)?n:0;};
+   domRows.forEach(r=>{
+     const sym=String(r.cells[2]?.textContent||r.dataset.symbol||'Unknown').trim().toUpperCase();
+     const qty=parseNum(r.cells[7]?.textContent);
+     const buy=parseNum(r.cells[8]?.textContent);
+     const mtm=parseNum(r.querySelector('[data-mtm]')?.dataset.mtm ?? r.cells[5]?.textContent);
+     const inv=qty*buy;
+     totalInvestment+=inv;
+     totalPnl+=mtm;
+     const c=companiesMap.get(sym)||{name:sym,invested:0,pnl:0};
+     c.invested+=inv;c.pnl+=mtm;
+     companiesMap.set(sym,c);
+     const rawInd=String(r.dataset.industry||'Unclassified').trim()||'Unclassified';
+     const ind=rawInd.toLowerCase()==='unclassified'?'Unclassified':rawInd;
+     industriesMap.set(ind,(industriesMap.get(ind)||0)+inv);
+     const rawCap=String(r.dataset.marketCap||'Unclassified').trim()||'Unclassified';
+     const cap=['Large Cap','Mid Cap','Small Cap'].includes(rawCap)?rawCap:'Unclassified';
+     capsMap.set(cap,(capsMap.get(cap)||0)+inv);
+     const rawDate=String(r.cells[10]?.textContent||'').trim();
+     if(/^\d{4}-\d{2}-\d{2}/.test(rawDate))uniqueDates.add(rawDate.slice(0,10));
+   });
+   const now=new Date();now.setHours(0,0,0,0);
+   const startOfWeek=new Date(now);startOfWeek.setDate(now.getDate()-((now.getDay()+6)%7));
+   const startOfMonth=new Date(now.getFullYear(),now.getMonth(),1);
+   const startOfQuarter=new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1);
+   const fyYear=now.getMonth()>=3?now.getFullYear():now.getFullYear()-1;
+   const startOfFY=new Date(fyYear,3,1);
+   let week=0,month=0,quarter=0,financial_year=0;
+   uniqueDates.forEach(ds=>{
+     const d=new Date(ds+'T00:00:00');
+     if(!Number.isNaN(d.getTime())){
+       if(d>=startOfWeek)week++;
+       if(d>=startOfMonth)month++;
+       if(d>=startOfQuarter)quarter++;
+       if(d>=startOfFY)financial_year++;
+     }
+   });
+   return {
+     hasLocalRows:domRows.length>0,
+     total_invested:totalInvestment,
+     total_pnl:totalPnl,
+     companies:[...companiesMap.values()],
+     industries:[...industriesMap.entries()].map(([name,invested])=>({name,invested})),
+     market_caps:[...capsMap.entries()].map(([name,invested])=>({name,invested})),
+     trading_days:{week,month,quarter,financial_year}
+   };
+ }
+ function _mRenderAnalyticsPayload(merged){
+   const investmentEl=document.getElementById('mAnaInvestment');
+   if(investmentEl)investmentEl.textContent='₹ '+Math.abs(merged.total_invested).toLocaleString('en-IN',{maximumFractionDigits:2});
+   const pnl=document.getElementById('mAnaPnl');
+   if(pnl){
+     pnl.textContent=(merged.total_pnl>=0?'+':'−')+'₹ '+Math.abs(merged.total_pnl).toLocaleString('en-IN',{maximumFractionDigits:2});
+     pnl.style.color=merged.total_pnl>=0?'#128a43':'#d62828';
+   }
+   const companyEl=document.getElementById('mAnaCompanies');
+   if(companyEl)companyEl.textContent=String(new Set((merged.companies||[]).map(x=>x.name)).size);
+   const td=merged.trading_days||{};
+   [['mAnaWeek',td.week],['mAnaMonth',td.month],['mAnaQuarter',td.quarter],['mAnaFY',td.financial_year]].forEach(([id,v])=>{
+     const el=document.getElementById(id);if(el)el.textContent=String(Number(v)||0);
+   });
+   const companies=(merged.companies||[]).map(x=>({name:x.name,value:Number(x.invested??x.investment)||0}));
+   const pnlItems=(merged.companies||[]).map(x=>({name:x.name,value:Number(x.pnl)||0}));
+   const industries=(merged.industries||[]).map(x=>({name:x.name,value:Number(x.invested)||0}));
+   const caps=(merged.market_caps||[]).map(x=>({name:x.name,value:Number(x.invested)||0}));
+   mDrawSelectedDonut('mAnaCompanyDonut','mAnaCompanyLegend',companies,'investment');
+   mDrawSelectedDonut('mAnaProfitDonut','mAnaProfitLegend',pnlItems.filter(x=>x.value>0),'profit');
+   mDrawSelectedDonut('mAnaLossDonut','mAnaLossLegend',pnlItems.filter(x=>x.value<0),'loss');
+   mDrawSelectedDonut('mAnaIndustryDonut','mAnaIndustryLegend',industries,'investment');
+   mDrawSelectedDonut('mAnaCapDonut','mAnaCapLegend',caps,'investment');
+ }
+ window.mLoadSelectedClientAnalytics=async function(ids,forceRefresh){
   ids=[...new Set((ids||[]).map(x=>String(x||'').trim()).filter(Boolean))];
   const msg=document.getElementById('mAnaMessage');
-  const reset=(id,legend)=>{const d=document.getElementById(id),l=document.getElementById(legend);if(d){d.style.background='#e8eef5';const sp=d.querySelector('span');if(sp)sp.textContent='…';}if(l)l.textContent='Loading…';};
   if(!ids.length){if(msg)msg.textContent='Select portfolio rows or enter a Client ID.';return;}
-  if(msg)msg.textContent='Loading analytics for '+ids.length+' client(s)…';
-  [['mAnaCompanyDonut','mAnaCompanyLegend'],['mAnaProfitDonut','mAnaProfitLegend'],['mAnaLossDonut','mAnaLossLegend'],['mAnaIndustryDonut','mAnaIndustryLegend'],['mAnaCapDonut','mAnaCapLegend']].forEach(x=>reset(x[0],x[1]));
+  const seq=++_mAnalyticsSeq;
+
+  // 1. Instant local render (0ms) from already-loaded portfolio rows, just like desktop
+  const localData=_mBuildLocalClientAnalytics(ids);
+  if(localData.hasLocalRows){
+    _mRenderAnalyticsPayload(localData);
+    if(msg)msg.textContent='Live portfolio donuts ready for '+ids.join(', ')+' (syncing sector & trading days…)';
+  }else{
+    const reset=(id,legend)=>{const d=document.getElementById(id),l=document.getElementById(legend);if(d){d.style.background='#e8eef5';const sp=d.querySelector('span');if(sp)sp.textContent='…';}if(l)l.textContent='Loading…';};
+    [['mAnaCompanyDonut','mAnaCompanyLegend'],['mAnaProfitDonut','mAnaProfitLegend'],['mAnaLossDonut','mAnaLossLegend'],['mAnaIndustryDonut','mAnaIndustryLegend'],['mAnaCapDonut','mAnaCapLegend']].forEach(x=>reset(x[0],x[1]));
+    if(msg)msg.textContent='Loading analytics for '+ids.length+' client(s)…';
+  }
+
+  // 2. Background sync with client-level cache & 6s timeout so slow APIs never stall donuts
   try{
     const settled=await Promise.allSettled(ids.map(async cid=>{
-      const r=await fetch('/api/admin/client-analytics/'+encodeURIComponent(cid),{credentials:'same-origin',cache:'no-store'});
-      let raw={};try{raw=await r.json();}catch(_){}
-      const d=(raw&&raw.data&&typeof raw.data==='object')?{...raw,...raw.data}:raw;
-      if(!r.ok||raw.success===false||d.success===false)throw new Error((d&&d.message)||('Could not load '+cid+' (HTTP '+r.status+')'));
-      return {cid,d};
+      const key=cid.toUpperCase();
+      const cached=_mAnalyticsCache.get(key);
+      if(!forceRefresh && cached && (Date.now()-cached.ts)<60000){
+        return {cid,d:cached.data};
+      }
+      const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+      const timer=ctrl?setTimeout(()=>ctrl.abort(),6000):null;
+      try{
+        const r=await fetch('/api/admin/client-analytics/'+encodeURIComponent(cid),{
+          credentials:'same-origin',
+          cache:'no-store',
+          signal:ctrl?ctrl.signal:undefined
+        });
+        let raw={};try{raw=await r.json();}catch(_){}
+        const d=(raw&&raw.data&&typeof raw.data==='object')?{...raw,...raw.data}:raw;
+        if(!r.ok||raw.success===false||d.success===false)throw new Error((d&&d.message)||('Could not load '+cid+' (HTTP '+r.status+')'));
+        _mAnalyticsCache.set(key,{ts:Date.now(),data:d});
+        return {cid,d};
+      }finally{
+        if(timer)clearTimeout(timer);
+      }
     }));
+    if(seq!==_mAnalyticsSeq)return;
     const payloads=settled.filter(x=>x.status==='fulfilled').map(x=>x.value);
-    const failures=settled.map((x,i)=>x.status==='rejected'?ids[i]+': '+(x.reason?.message||'load failed'):null).filter(Boolean);
-    if(!payloads.length)throw new Error(failures.join(' | ')||'No client analytics data was returned.');
+    const failures=settled.map((x,i)=>x.status==='rejected'?ids[i]+': '+(x.reason?.name==='AbortError'?'server timeout':(x.reason?.message||'load failed')):null).filter(Boolean);
+    if(!payloads.length){
+      if(localData.hasLocalRows){
+        if(msg)msg.textContent='Showing instant portfolio donuts for '+ids.join(', ')+'.';
+        return;
+      }
+      throw new Error(failures.join(' | ')||'No client analytics data was returned.');
+    }
     const num=v=>{if(typeof v==='string')v=v.replace(/[₹,\s]/g,'').replace(/[()]/g,'');const n=Number(v);return Number.isFinite(n)?n:0;};
     const sum=key=>payloads.reduce((n,x)=>n+num(x.d[key]),0);
     const merge=(key,valueKey)=>{
@@ -2028,24 +2159,31 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
     const totalInvestment=payloads.some(x=>x.d.total_invested!==undefined)?sum('total_invested'):companies.reduce((n,x)=>n+x.value,0);
     const pnlItems=merge('companies','pnl');
     const totalPnl=payloads.some(x=>x.d.total_pnl!==undefined)?sum('total_pnl'):pnlItems.reduce((n,x)=>n+x.value,0);
-    const investmentEl=document.getElementById('mAnaInvestment');
-    if(investmentEl)investmentEl.textContent='₹ '+Math.abs(totalInvestment).toLocaleString('en-IN',{maximumFractionDigits:2});
-    const pnl=document.getElementById('mAnaPnl');
-    if(pnl){pnl.textContent=(totalPnl>=0?'+':'−')+'₹ '+Math.abs(totalPnl).toLocaleString('en-IN',{maximumFractionDigits:2});pnl.style.color=totalPnl>=0?'#128a43':'#d62828';}
-    const companyEl=document.getElementById('mAnaCompanies');
-    if(companyEl)companyEl.textContent=String(new Set(companies.map(x=>x.name)).size);
     const dayKeys=['week','month','quarter','financial_year'];
-    ['mAnaWeek','mAnaMonth','mAnaQuarter','mAnaFY'].forEach((id,i)=>{
-      const el=document.getElementById(id);if(el)el.textContent=String(payloads.reduce((n,x)=>n+num(x.d.trading_days?.[dayKeys[i]]),0));
+    const td={};
+    dayKeys.forEach(k=>{td[k]=payloads.reduce((n,x)=>n+num(x.d.trading_days?.[k]),0);});
+    const combinedCompanies=companies.map(c=>{
+      const p=pnlItems.find(x=>x.name===c.name);
+      return {name:c.name,invested:c.value,pnl:p?p.value:0};
     });
-    mDrawSelectedDonut('mAnaCompanyDonut','mAnaCompanyLegend',companies,'investment');
-    mDrawSelectedDonut('mAnaProfitDonut','mAnaProfitLegend',pnlItems.filter(x=>Number(x.value)>0),'profit');
-    mDrawSelectedDonut('mAnaLossDonut','mAnaLossLegend',pnlItems.filter(x=>Number(x.value)<0),'loss');
-    mDrawSelectedDonut('mAnaIndustryDonut','mAnaIndustryLegend',merge('industries','invested'),'investment');
-    mDrawSelectedDonut('mAnaCapDonut','mAnaCapLegend',merge('market_caps','invested'),'investment');
+    _mRenderAnalyticsPayload({
+      total_invested:totalInvestment,
+      total_pnl:totalPnl,
+      companies:combinedCompanies,
+      industries:merge('industries','invested'),
+      market_caps:merge('market_caps','invested'),
+      trading_days:td
+    });
     if(msg)msg.textContent='Analytics loaded for '+payloads.length+' of '+ids.length+' selected client(s).'+(failures.length?' Skipped: '+failures.join(' | '):'');
-  }catch(err){if(msg)msg.textContent=err.message||'Analytics could not be loaded.';}
-};
+  }catch(err){
+    if(seq!==_mAnalyticsSeq)return;
+    if(localData.hasLocalRows){
+      if(msg)msg.textContent='Showing instant portfolio donuts for '+ids.join(', ')+'.';
+    }else if(msg){
+      msg.textContent=err.message||'Analytics could not be loaded.';
+    }
+  }
+ };
 window.mOpenSelectedClientFeature=function(id,title){
    const ids=mSelectedClientIds();
    if(!ids.length){alert('Select at least one portfolio row first.');return;}
@@ -3357,13 +3495,13 @@ window.setLogbookFilter=async function(filter,button){
    donut.style.background='conic-gradient('+stops.join(',')+')';donut.querySelector('span').textContent=money(total);
    legend.innerHTML=clean.map((x,i)=>{const c=kind==='profit'?'#16a05a':(kind==='loss'?'#d62828':colors[i%colors.length]);return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+c+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b>'+money(x.value)+'</b></div>';}).join('');
  }
- window.mLoadAnalytics=async function(){
+ window.mLoadAnalytics=async function(forceRefresh){
   const input=document.getElementById('mAnalyticsClient');
   const ids=[...new Set((input?.value||'').split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean))];
   if(!ids.length){alert('Enter a Client ID first.');return;}
   const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
   if(note)note.textContent=ids.length>1?'Selected clients: '+ids.join(', '):'Client: '+ids[0];
-  if(typeof window.mLoadSelectedClientAnalytics==='function')return window.mLoadSelectedClientAnalytics(ids);
+  if(typeof window.mLoadSelectedClientAnalytics==='function')return window.mLoadSelectedClientAnalytics(ids,!!forceRefresh);
   if(ids.length>1){const msg=document.getElementById('mAnaMessage');if(msg)msg.textContent='Multi-client analytics is not available. Please refresh the page.';return;}
   const msg=document.getElementById('mAnaMessage');if(msg)msg.textContent='Loading '+ids[0]+'…';
   try{
