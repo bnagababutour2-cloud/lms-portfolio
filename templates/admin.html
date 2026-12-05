@@ -1630,7 +1630,8 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       <div class="m-analytics-days"><div><small>THIS WEEK</small><b id="mAnaWeek">—</b></div><div><small>THIS MONTH</small><b id="mAnaMonth">—</b></div><div><small>THIS QUARTER</small><b id="mAnaQuarter">—</b></div><div><small>FINANCIAL YEAR</small><b id="mAnaFY">—</b></div></div>
       <div class="m-analytics-charts">
         <div class="m-ana-chart"><b>Investment by Company</b><div class="m-ana-donut" id="mAnaCompanyDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaCompanyLegend">Select a client.</div></div>
-        <div class="m-ana-chart"><b>Profit / Loss by Company</b><div class="m-ana-donut" id="mAnaPnlDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaPnlLegend">Select a client.</div></div>
+        <div class="m-ana-chart"><b>Profit by Company</b><div class="m-ana-donut" id="mAnaProfitDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaProfitLegend">Select a client.</div></div>
+        <div class="m-ana-chart"><b>Loss by Company</b><div class="m-ana-donut" id="mAnaLossDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaLossLegend">Select a client.</div></div>
         <div class="m-ana-chart"><b>Investment by Industry</b><div class="m-ana-donut" id="mAnaIndustryDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaIndustryLegend">Select a client.</div></div>
         <div class="m-ana-chart"><b>Market Cap Allocation</b><div class="m-ana-donut" id="mAnaCapDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaCapLegend">Select a client.</div></div>
       </div>
@@ -1973,17 +1974,23 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
  };
  window.mDrawSelectedDonut=function(donutId,legendId,items,kind){
    const colors=['#0b55b5','#16a05a','#e0a400','#8b5cf6','#e05d44','#0891b2','#64748b','#db2777'];
+   const profitShades=['#128a43','#16a34a','#22c55e','#0d9488','#10b981','#059669','#15803d','#4ade80'];
+   const lossShades=['#d62828','#dc2626','#ef4444','#b91c1c','#e11d48','#f87171','#991b1b','#fb7185'];
    const donut=document.getElementById(donutId),legend=document.getElementById(legendId);
    if(!donut||!legend)return;
-   const clean=(items||[]).filter(x=>Number(x.value)!==0);
+   const clean=(items||[])
+     .filter(x=>kind==='profit'?Number(x.value)>0:(kind==='loss'?Number(x.value)<0:Number(x.value)!==0))
+     .sort((a,b)=>Math.abs(Number(b.value)||0)-Math.abs(Number(a.value)||0));
    const total=clean.reduce((n,x)=>n+Math.abs(Number(x.value)||0),0);
-   if(!total){donut.style.background='#e8eef5';donut.querySelector('span').textContent='No data';legend.textContent='No data available.';return;}
+   if(!total){donut.style.background='#e8eef5';donut.querySelector('span').textContent='No data';legend.textContent=kind==='profit'?'No profit positions.':(kind==='loss'?'No loss positions.':'No data available.');return;}
+   const pickColor=(x,i)=>kind==='profit'?profitShades[i%profitShades.length]:(kind==='loss'?lossShades[i%lossShades.length]:(kind==='pnl'?(Number(x.value)>=0?'#16a05a':'#d62828'):colors[i%colors.length]));
    let pos=0;const stops=[];
-   clean.forEach((x,i)=>{const pct=Math.abs(Number(x.value)||0)/total*100;const color=kind==='pnl'?(Number(x.value)>=0?'#16a05a':'#d62828'):colors[i%colors.length];stops.push(color+' '+pos+'% '+(pos+pct)+'%');pos+=pct;});
+   clean.forEach((x,i)=>{const pct=Math.abs(Number(x.value)||0)/total*100;const color=pickColor(x,i);stops.push(color+' '+pos+'% '+(pos+pct)+'%');pos+=pct;});
    donut.style.background='conic-gradient('+stops.join(',')+')';
    const center=kind==='pnl'?clean.reduce((n,x)=>n+Number(x.value||0),0):total;
-   donut.querySelector('span').textContent='₹ '+Math.abs(center).toLocaleString('en-IN',{maximumFractionDigits:0});
-   legend.innerHTML=clean.map((x,i)=>{const color=kind==='pnl'?(Number(x.value)>=0?'#16a05a':'#d62828'):colors[i%colors.length];return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+color+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b>₹ '+Math.abs(Number(x.value)||0).toLocaleString('en-IN',{maximumFractionDigits:0})+'</b></div>';}).join('');
+   const prefix=kind==='profit'?'+₹ ':(kind==='loss'?'−₹ ':'₹ ');
+   donut.querySelector('span').textContent=prefix+Math.abs(center).toLocaleString('en-IN',{maximumFractionDigits:0});
+   legend.innerHTML=clean.map((x,i)=>{const color=pickColor(x,i);return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+color+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b style="color:'+(kind==='profit'?'#128a43':(kind==='loss'?'#d62828':'inherit'))+'">'+prefix+Math.abs(Number(x.value)||0).toLocaleString('en-IN',{maximumFractionDigits:0})+'</b></div>';}).join('');
  };
  window.mLoadSelectedClientAnalytics=async function(ids){
   ids=[...new Set((ids||[]).map(x=>String(x||'').trim()).filter(Boolean))];
@@ -1991,7 +1998,7 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
   const reset=(id,legend)=>{const d=document.getElementById(id),l=document.getElementById(legend);if(d){d.style.background='#e8eef5';const sp=d.querySelector('span');if(sp)sp.textContent='…';}if(l)l.textContent='Loading…';};
   if(!ids.length){if(msg)msg.textContent='Select portfolio rows or enter a Client ID.';return;}
   if(msg)msg.textContent='Loading analytics for '+ids.length+' client(s)…';
-  [['mAnaCompanyDonut','mAnaCompanyLegend'],['mAnaPnlDonut','mAnaPnlLegend'],['mAnaIndustryDonut','mAnaIndustryLegend'],['mAnaCapDonut','mAnaCapLegend']].forEach(x=>reset(x[0],x[1]));
+  [['mAnaCompanyDonut','mAnaCompanyLegend'],['mAnaProfitDonut','mAnaProfitLegend'],['mAnaLossDonut','mAnaLossLegend'],['mAnaIndustryDonut','mAnaIndustryLegend'],['mAnaCapDonut','mAnaCapLegend']].forEach(x=>reset(x[0],x[1]));
   try{
     const settled=await Promise.allSettled(ids.map(async cid=>{
       const r=await fetch('/api/admin/client-analytics/'+encodeURIComponent(cid),{credentials:'same-origin',cache:'no-store'});
@@ -2032,7 +2039,8 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
       const el=document.getElementById(id);if(el)el.textContent=String(payloads.reduce((n,x)=>n+num(x.d.trading_days?.[dayKeys[i]]),0));
     });
     mDrawSelectedDonut('mAnaCompanyDonut','mAnaCompanyLegend',companies,'investment');
-    mDrawSelectedDonut('mAnaPnlDonut','mAnaPnlLegend',pnlItems,'pnl');
+    mDrawSelectedDonut('mAnaProfitDonut','mAnaProfitLegend',pnlItems.filter(x=>Number(x.value)>0),'profit');
+    mDrawSelectedDonut('mAnaLossDonut','mAnaLossLegend',pnlItems.filter(x=>Number(x.value)<0),'loss');
     mDrawSelectedDonut('mAnaIndustryDonut','mAnaIndustryLegend',merge('industries','invested'),'investment');
     mDrawSelectedDonut('mAnaCapDonut','mAnaCapLegend',merge('market_caps','invested'),'investment');
     if(msg)msg.textContent='Analytics loaded for '+payloads.length+' of '+ids.length+' selected client(s).'+(failures.length?' Skipped: '+failures.join(' | '):'');
@@ -3341,12 +3349,13 @@ window.setLogbookFilter=async function(filter,button){
  const colors=['#0b55b5','#16a05a','#e0a400','#8b5cf6','#e05d44','#0891b2','#64748b','#db2777'];
  const money=v=>'₹ '+Math.abs(Number(v)||0).toLocaleString('en-IN',{maximumFractionDigits:2});
  function draw(id,legendId,items,kind){
+   if(typeof window.mDrawSelectedDonut==='function')return window.mDrawSelectedDonut(id,legendId,items,kind);
    const donut=document.getElementById(id),legend=document.getElementById(legendId);if(!donut||!legend)return;
-   const clean=(items||[]).filter(x=>Number(x.value)!==0);const total=clean.reduce((s,x)=>s+Math.abs(Number(x.value)||0),0);
+   const clean=(items||[]).filter(x=>kind==='profit'?Number(x.value)>0:(kind==='loss'?Number(x.value)<0:Number(x.value)!==0));const total=clean.reduce((s,x)=>s+Math.abs(Number(x.value)||0),0);
    if(!total){donut.style.background='#e8eef5';donut.querySelector('span').textContent='No data';legend.textContent='No data available.';return;}
-   let p=0,stops=[];clean.forEach((x,i)=>{const q=Math.abs(Number(x.value)||0)/total*100,c=kind==='pnl'?(Number(x.value)>=0?'#16a05a':'#d62828'):colors[i%colors.length];stops.push(c+' '+p+'% '+(p+q)+'%');p+=q;});
-   donut.style.background='conic-gradient('+stops.join(',')+')';donut.querySelector('span').textContent=money(kind==='pnl'?clean.reduce((s,x)=>s+Number(x.value||0),0):total);
-   legend.innerHTML=clean.map((x,i)=>{const c=kind==='pnl'?(Number(x.value)>=0?'#16a05a':'#d62828'):colors[i%colors.length];return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+c+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b>'+money(x.value)+'</b></div>';}).join('');
+   let p=0,stops=[];clean.forEach((x,i)=>{const q=Math.abs(Number(x.value)||0)/total*100,c=kind==='profit'?'#16a05a':(kind==='loss'?'#d62828':colors[i%colors.length]);stops.push(c+' '+p+'% '+(p+q)+'%');p+=q;});
+   donut.style.background='conic-gradient('+stops.join(',')+')';donut.querySelector('span').textContent=money(total);
+   legend.innerHTML=clean.map((x,i)=>{const c=kind==='profit'?'#16a05a':(kind==='loss'?'#d62828':colors[i%colors.length]);return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+c+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b>'+money(x.value)+'</b></div>';}).join('');
  }
  window.mLoadAnalytics=async function(){
   const input=document.getElementById('mAnalyticsClient');
@@ -3365,7 +3374,8 @@ window.setLogbookFilter=async function(filter,button){
     document.getElementById('mAnaCompanies').textContent=(data.companies||[]).length;
     const d=data.trading_days||{};document.getElementById('mAnaWeek').textContent=d.week??0;document.getElementById('mAnaMonth').textContent=d.month??0;document.getElementById('mAnaQuarter').textContent=d.quarter??0;document.getElementById('mAnaFY').textContent=d.financial_year??0;
     draw('mAnaCompanyDonut','mAnaCompanyLegend',(data.companies||[]).map(x=>({name:x.name,value:x.invested??x.investment})),'investment');
-    draw('mAnaPnlDonut','mAnaPnlLegend',(data.companies||[]).map(x=>({name:x.name,value:x.pnl})),'pnl');
+    draw('mAnaProfitDonut','mAnaProfitLegend',(data.companies||[]).filter(x=>Number(x.pnl)>0).map(x=>({name:x.name,value:x.pnl})),'profit');
+    draw('mAnaLossDonut','mAnaLossLegend',(data.companies||[]).filter(x=>Number(x.pnl)<0).map(x=>({name:x.name,value:x.pnl})),'loss');
     draw('mAnaIndustryDonut','mAnaIndustryLegend',(data.industries||[]).map(x=>({name:x.name,value:x.invested})),'investment');
     draw('mAnaCapDonut','mAnaCapLegend',(data.market_caps||[]).map(x=>({name:x.name,value:x.invested})),'investment');
     if(msg)msg.textContent='Analytics loaded for '+ids[0]+'.';
