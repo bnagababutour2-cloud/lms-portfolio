@@ -24,7 +24,7 @@
   body{font-size:16px}
   .top,.container>.toolbar,.container>.card,.footer{display:none!important}
   .mobile-admin{display:block;min-height:100vh;background:#fff;color:#062e70;padding-bottom:72px}
-  .m-head{background:linear-gradient(180deg,#063b82,#0b55b5);color:#fff;padding:22px 14px 14px;position:sticky;top:0;z-index:10;box-shadow:0 3px 12px rgba(0,30,80,.22)}
+  .m-head{background:linear-gradient(180deg,#063b82,#0b55b5);color:#fff;padding:8px 14px 14px;position:sticky;top:0;z-index:10;box-shadow:0 3px 12px rgba(0,30,80,.22)}
   .m-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .m-menu,.m-icon{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:10px;width:44px;height:44px;font-size:25px;cursor:pointer}
   .m-brand{font-size:22px;font-weight:900;flex:1}.m-brand small{display:block;font-size:10px;letter-spacing:.4px;font-weight:700;margin-top:2px}
@@ -1551,6 +1551,19 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
  window.mShowFocused=function(){localStorage.setItem('lm_mobile_view_mode','focus');mRender();mCloseDrawer();};
  window.mShowHidden=function(){localStorage.setItem('lm_mobile_view_mode','hidden');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
  window.mApplyDrawerSearch=function(){mRender();};
+ // Pressing Enter in the mobile Client ID / Symbol search opens the first matching portfolio detail.
+ window.mOpenFirstDrawerSearchMatch=function(){
+   const input=document.getElementById('mDrawerSearch');
+   const term=(input?.value||'').trim().toUpperCase();
+   if(!term)return;
+   const match=rows.slice().sort((a,b)=>b.mtm-a.mtm).find(x=>x.client.includes(term)||x.symbol.includes(term));
+   if(!match){alert('No matching Client ID or Symbol found.');return;}
+   mCloseDrawer();
+   mOpenDetail(match);
+ };
+ document.getElementById('mDrawerSearch')?.addEventListener('keydown',function(e){
+   if(e.key==='Enter'){e.preventDefault();window.mOpenFirstDrawerSearchMatch();}
+ });
  window.mOpenDetail=function(x){const body=document.getElementById('mDetailBody');body.innerHTML='<div class="m-detail-card"><div class="m-detail-grid"><div><b>Client ID</b><strong>'+esc(x.client)+'</strong></div><div><b>Symbol</b><strong>'+esc(x.symbol)+'</strong></div><div><b>Product</b><strong>'+esc(x.product)+'</strong></div><div><b>Exchange</b><strong>'+esc(x.exchange)+'</strong></div><div><b>Quantity</b><strong>'+esc(x.qty)+'</strong></div><div><b>Buy Price</b><strong>₹ '+esc(x.buy)+'</strong></div><div><b>LTP</b><strong>₹ '+esc(x.ltp)+'</strong></div><div><b>MTM</b><strong class="'+(x.mtm>=0?'m-profit':'m-loss')+'">'+(x.mtm>=0?'+':'-')+' ₹ '+Math.abs(x.mtm).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div></div><div class="m-detail-actions"><button type="button" class="m-detail-modify" onclick="mModifyDetail('+x.i+')">MODIFY</button><button type="button" class="m-detail-delete" onclick="mDeleteDetail('+x.i+')">DELETE</button></div></div>';document.getElementById('mDetail').classList.add('show')};
  window.mModifyDetail=function(i){const x=window._mRows&&window._mRows[i];const tr=x&&x.r;if(!tr){alert('Portfolio record not found.');return}const btn=tr.querySelector('.action .modify');if(!btn){alert('Modify access is not available for this account.');return}openEdit(btn)};
  window.mDeleteDetail=function(i){const x=window._mRows&&window._mRows[i];const tr=x&&x.r;if(!tr){alert('Portfolio record not found.');return}const btn=tr.querySelector('.action .delete');if(!btn){alert('Delete access is not available for this account.');return}deleteHolding(btn)};
