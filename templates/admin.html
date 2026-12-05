@@ -1009,6 +1009,32 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
    Keep the actual Logbook section and all filter handlers/data logic intact. */
 .logbook-filter-row.logbook-filter-duplicate{display:none!important}
 </style>
+
+<style>
+@media(max-width:700px){
+  .m-body{padding:8px 8px 12px!important}
+  #mAnalyticsCard{display:none}
+  .m-feature-body #mAnalyticsCard{display:block!important}
+  .m-list-wrap{margin:0!important}
+  .m-drawer .m-panel{overflow-y:auto;overscroll-behavior:contain;padding:18px 14px 28px}
+  .m-drawer-group{padding:8px 0 12px;border-bottom:1px solid rgba(255,255,255,.24);margin-bottom:8px}
+  .m-drawer-label{padding:7px 9px;color:#b9d9ff;font-size:10px;font-weight:900;letter-spacing:.8px}
+  .m-drawer .m-panel button{display:block;width:100%;text-align:left;border:0;background:rgba(255,255,255,.07);color:#fff;padding:12px 10px;margin:4px 0;font-size:14px;font-weight:850;border-radius:9px;white-space:normal}
+  .m-drawer .m-panel button:active{background:rgba(255,255,255,.2)}
+  .m-drawer-search-group input{display:block;width:100%;margin:5px 0 9px;padding:12px;border:1px solid #b9d9ff;border-radius:9px;font-size:14px;color:#123;background:#fff}
+  .m-drawer-counts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin:7px 0}
+  .m-drawer .m-panel .m-drawer-counts button{padding:8px 4px;text-align:center;font-size:10px;background:#eaf2fc;color:#063b82}
+  .m-drawer .m-panel .m-drawer-action{background:#0870d9;border:1px solid rgba(255,255,255,.28);text-align:center;padding:11px 7px}
+  .m-feature-panel{display:none;position:fixed;inset:0;background:#eef5fc;z-index:65;overflow-y:auto;padding-bottom:24px}
+  .m-feature-panel.show{display:block}
+  .m-feature-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;background:#063b82;color:#fff;padding:13px 14px;font-size:18px;box-shadow:0 3px 12px rgba(0,0,0,.18)}
+  .m-feature-head button{border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font-size:25px;width:40px;height:40px}
+  .m-feature-body{padding:10px;overflow-x:auto}
+  .m-feature-body>.card,.m-feature-body>.m-analytics-card{display:block!important;width:100%;max-width:none;margin:0 0 12px;padding:12px;border-radius:12px}
+  .m-feature-body .table-wrap{max-width:100%;overflow:auto;-webkit-overflow-scrolling:touch}
+}
+</style>
+
 </head>
 <body>
 <header class="top"><div class="header-overlay"><div class="header-subtitle">ADMIN / SUPERVISOR PORTFOLIO &amp; DAILY CONTROL PANEL</div><div class="header-login">Logged in: {{ supervisor_name }} ({{ supervisor_id }}){% if not can_manage %} · VIEW ONLY{% endif %}</div></div></header>
@@ -1371,14 +1397,8 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     </div>
   </header>
   <main class="m-body">
-    <div class="m-multi-top"><button type="button" class="m-multi-main-btn" onclick="mOpenMultiClients()">MULTI CLIENTS</button><button type="button" class="m-download-btn" onclick="mDownloadSelectedPortfolio()">SELECTED DOWNLOAD</button><button type="button" class="m-download-btn" onclick="location.href='/download/holdings.csv'">PORTFOLIO DOWNLOAD</button></div>
-    <div class="m-title-row"><div class="m-mobile-view-buttons"><button type="button" class="m-view-btn" id="mTotalRows" onclick="mShowAll()">TOTAL ROWS: 0</button><button type="button" class="m-view-btn" id="mFocusedRows" onclick="mShowFocused()">FOCUSED ROWS: 0</button><button type="button" class="m-view-btn m-clear-btn" onclick="mClearSelection()">CLEAR</button></div><button class="m-hidden-btn" id="mHiddenCount" onclick="mShowHidden()">HIDDEN ROWS: 0</button></div>
-    <div class="m-tools">
-      <input id="mClientSearch" placeholder="Client ID" oninput="mFilter()">
-      <input id="mSymbolSearch" class="m-symbol-search" placeholder="Symbol" oninput="mFilter()">
-      <button onclick="mHideSelected()">HIDE SELECTED</button>
-      <button onclick="mShowAll()">SHOW ALL</button>
-    </div>
+    <input id="mClientSearch" type="hidden" value="">
+    <input id="mSymbolSearch" type="hidden" value="">
     <div class="m-list-wrap">
       <div class="m-list">
         <div class="m-head-row-table">
@@ -1444,13 +1464,49 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 </section>
 <div class="m-drawer" id="mDrawer" onclick="if(event.target===this)mCloseDrawer()"><aside class="m-panel">
   <h2>LM Securities <button onclick="mCloseDrawer()" style="float:right;width:auto;padding:0 8px;font-size:24px">×</button></h2>
-  <button onclick="mGoHome()">▥ &nbsp; Client Portfolio</button>
-  <button onclick="location.href='/trade-report'">▣ &nbsp; Daily Report</button>
-  {% if can_manage %}<button onclick="mCloseDrawer();window.openTradeLogsSplit()">🕘 &nbsp; Trade Logs History</button>{% endif %}
-  <button onclick="location.href='/download/clients.csv'">▣ &nbsp; Clients Lists</button>
-  <button onclick="mGoPassword()">🔒 &nbsp; Password</button>
-  <button onclick="location.href='/logout'">↪ &nbsp; Logout</button>
+  <div class="m-drawer-group">
+    <div class="m-drawer-label">PORTFOLIO TOOLS</div>
+    <button onclick="mOpenMultiClients()">👥 &nbsp; Multi Clients</button>
+    <button onclick="mCloseDrawer();mDownloadSelectedPortfolio()">⬇ &nbsp; Selected Download</button>
+    <button onclick="mCloseDrawer();location.href='/download/holdings.csv'">⬇ &nbsp; Portfolio Download</button>
+    <button onclick="mOpenFeature('mAnalyticsCard','Trade Analytics')">📊 &nbsp; Trade Analytics</button>
+  </div>
+  <div class="m-drawer-group">
+    <div class="m-drawer-label">CLIENT DETAILS</div>
+    <button onclick="mOpenFeature('clientFinancialDetailsCard','Client Financial Details')">▤ &nbsp; Client Financial Details</button>
+    <button onclick="mOpenFeature('agingDetailsCard','Client Aging Details')">◷ &nbsp; Client Aging Details</button>
+    <button onclick="mOpenFeature('aging90DaysDetailsCard','90 Days Aging Details')">▦ &nbsp; 90 Days Aging Details</button>
+  </div>
+  <div class="m-drawer-group m-drawer-search-group">
+    <div class="m-drawer-label">CLIENT ID / SYMBOL SEARCH</div>
+    <input id="mDrawerSearch" type="search" placeholder="Enter Client ID or Symbol" oninput="mApplyDrawerSearch()">
+    <div class="m-drawer-counts">
+      <button type="button" onclick="mShowVisibleOnly()">TOTAL ROWS: <span id="mTotalRows">0</span></button>
+      <button type="button" onclick="mShowFocused()">FOCUSED: <span id="mFocusedRows">0</span></button>
+      <button type="button" onclick="mShowHidden()">HIDDEN: <span id="mHiddenCount">0</span></button>
+    </div>
+    <button class="m-drawer-action" onclick="mShowVisibleOnly()">▦ &nbsp; ALL (Exclusive Hide)</button>
+    <button class="m-drawer-action" onclick="mShowAll()">◉ &nbsp; SHOW ALL (Including Hidden)</button>
+    <button class="m-drawer-action" onclick="mHideSelected()">◉ &nbsp; HIDE SELECTED</button>
+    <button class="m-drawer-action" onclick="mHideRemove()">▤ &nbsp; HIDE REMOVE (Remove All Hide)</button>
+    <button class="m-drawer-action" onclick="mShowHidden()">◉ &nbsp; SH (Show Only Hide)</button>
+    <button class="m-drawer-action" onclick="mClearSelection()">CLEAR SELECTION</button>
+  </div>
+  <div class="m-drawer-group">
+    <div class="m-drawer-label">NAVIGATION</div>
+    <button onclick="mGoHome()">▥ &nbsp; Portfolio</button>
+    <button onclick="mGoAllClients()">👥 &nbsp; All Clients</button>
+    <button onclick="mGoPassword()">🔒 &nbsp; Password</button>
+    <button onclick="location.href='/trade-report'">▣ &nbsp; Daily Report</button>
+    {% if can_manage %}<button onclick="mCloseDrawer();window.openTradeLogsSplit()">🕘 &nbsp; Trade Logs History</button>{% endif %}
+    <button onclick="location.href='/download/clients.csv'">▣ &nbsp; Clients Lists</button>
+    <button onclick="location.href='/logout'">↪ &nbsp; Logout</button>
+  </div>
 </aside></div>
+<section class="m-feature-panel" id="mFeaturePanel">
+  <header class="m-feature-head"><button type="button" onclick="mCloseFeature()">‹</button><strong id="mFeatureTitle">Details</strong></header>
+  <main class="m-feature-body" id="mFeatureBody"></main>
+</section>
 <div class="m-detail" id="mDetail"><div class="m-detail-head"><button class="m-close" onclick="mCloseDetail()">‹</button>Client Details</div><div class="m-detail-body" id="mDetailBody"></div></div>
 <script>
 (function(){
@@ -1459,18 +1515,19 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
  window.mRender=function(){
    const q=(document.getElementById('mClientSearch').value||'').trim().toUpperCase();
    const sq=(document.getElementById('mSymbolSearch').value||'').trim().toUpperCase();
+   const drawerQ=(document.getElementById('mDrawerSearch')?.value||'').trim().toUpperCase();
    const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');
    const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');
    const viewMode=localStorage.getItem('lm_mobile_view_mode')||'all';
-   const hc=document.getElementById('mHiddenCount'); if(hc) hc.textContent='HIDDEN ROWS: '+hidden.length;
-   const tc=document.getElementById('mTotalRows'); if(tc) tc.textContent='TOTAL ROWS: '+rows.length;
-   const fc=document.getElementById('mFocusedRows'); if(fc) fc.textContent='FOCUSED ROWS: '+selected.filter(i=>!hidden.includes(i)).length;
+   const hc=document.getElementById('mHiddenCount'); if(hc) hc.textContent=hidden.length;
+   const tc=document.getElementById('mTotalRows'); if(tc) tc.textContent=rows.length;
+   const fc=document.getElementById('mFocusedRows'); if(fc) fc.textContent=selected.filter(i=>!hidden.includes(i)).length;
    const list=document.getElementById('mListRows'); list.innerHTML='';
    rows.slice().sort((a,b)=>b.mtm-a.mtm).filter(x=>{
      const isHidden=hidden.includes(x.i);
      const isFocused=selected.includes(x.i)&&!isHidden;
-     const modeOk=viewMode==='hidden'?isHidden:(viewMode==='focus'?isFocused:!isHidden);
-     const multi=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase()); const multiOk=!multi.length||multi.includes(x.client); return modeOk&&multiOk&&(!q||x.client.includes(q))&&(!sq||x.symbol.includes(sq));
+     const modeOk=viewMode==='hidden'?isHidden:(viewMode==='focus'?isFocused:(viewMode==='allIncludingHidden'?true:!isHidden));
+     const multi=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase()); const multiOk=!multi.length||multi.includes(x.client); const drawerMatch=!drawerQ||x.client.includes(drawerQ)||x.symbol.includes(drawerQ); return modeOk&&multiOk&&drawerMatch&&(!q||x.client.includes(q))&&(!sq||x.symbol.includes(sq));
    }).slice(0,100).forEach(x=>{
      const d=document.createElement('div');d.className='m-row';d.dataset.idx=x.i;
      const mtm=(x.mtm>=0?'+ ₹ ':'- ₹ ')+Math.abs(x.mtm).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1478,16 +1535,22 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
      if(selected.includes(x.i)) d.classList.add('m-selected');
      d.onclick=()=>mOpenDetail(x);list.appendChild(d);
    });
-   const multi=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase()); const multiOkForTotals=x=>!multi.length||multi.includes(x.client); const active=rows.filter(x=>!hidden.includes(x.i)&&multiOkForTotals(x)&&(!q||x.client.includes(q))&&(!sq||x.symbol.includes(sq))); const totalMtm=active.reduce((sum,x)=>sum+x.mtm,0); const totalInvestment=active.reduce((sum,x)=>sum+(Number(String(x.qty).replace(/,/g,''))||0)*(Number(String(x.buy).replace(/,/g,''))||0),0); const totalChange=totalInvestment?((totalMtm/totalInvestment)*100):0; document.getElementById('mLtp').textContent=(totalMtm>=0?'+ ₹ ':'- ₹ ')+Math.abs(totalMtm).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); document.getElementById('mBuy').textContent='₹ '+totalInvestment.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); document.getElementById('mDown').textContent=(totalChange>=0?'+':'')+totalChange.toFixed(2)+'%';
+   const multi=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase()); const multiOkForTotals=x=>!multi.length||multi.includes(x.client); const active=rows.filter(x=>(viewMode==='allIncludingHidden'||!hidden.includes(x.i))&&multiOkForTotals(x)&&(!drawerQ||x.client.includes(drawerQ)||x.symbol.includes(drawerQ))&&(!q||x.client.includes(q))&&(!sq||x.symbol.includes(sq))); const totalMtm=active.reduce((sum,x)=>sum+x.mtm,0); const totalInvestment=active.reduce((sum,x)=>sum+(Number(String(x.qty).replace(/,/g,''))||0)*(Number(String(x.buy).replace(/,/g,''))||0),0); const totalChange=totalInvestment?((totalMtm/totalInvestment)*100):0; document.getElementById('mLtp').textContent=(totalMtm>=0?'+ ₹ ':'- ₹ ')+Math.abs(totalMtm).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); document.getElementById('mBuy').textContent='₹ '+totalInvestment.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); document.getElementById('mDown').textContent=(totalChange>=0?'+':'')+totalChange.toFixed(2)+'%';
  };
  window.mFilter=mRender;
  window.mToggleRow=function(idx,btn){let selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');if(selected.includes(idx)){selected=selected.filter(i=>i!==idx)}else{selected.push(idx)}localStorage.setItem('lm_mobile_selected_rows',JSON.stringify(selected));mRender();};
  window.mSelect10=function(){let selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');rows.slice().sort((a,b)=>b.mtm-a.mtm).filter(x=>!hidden.includes(x.i)).slice(0,10).forEach(x=>{if(!selected.includes(x.i))selected.push(x.i)});localStorage.setItem('lm_mobile_selected_rows',JSON.stringify(selected));mRender();};
- window.mHideSelected=function(){const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');const merged=[...new Set(hidden.concat(selected))];localStorage.setItem('lm_mobile_hidden_rows',JSON.stringify(merged));localStorage.setItem('lm_mobile_selected_rows','[]');localStorage.setItem('lm_mobile_view_mode','all');mRender();};
- window.mShowAll=function(){localStorage.setItem('lm_mobile_hidden_rows','[]');localStorage.setItem('lm_mobile_view_mode','all');mRender();};
- window.mClearSelection=function(){localStorage.setItem('lm_mobile_selected_rows','[]');mRender();};
- window.mShowFocused=function(){localStorage.setItem('lm_mobile_view_mode','focus');mRender();};
- window.mShowHidden=function(){localStorage.setItem('lm_mobile_view_mode','hidden');mRender();};
+ window.mHideSelected=function(){const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');const merged=[...new Set(hidden.concat(selected))];localStorage.setItem('lm_mobile_hidden_rows',JSON.stringify(merged));localStorage.setItem('lm_mobile_selected_rows','[]');localStorage.setItem('lm_mobile_view_mode','all');mRender();mCloseDrawer();};
+ // ALL (Exclusive Hide): show every row except rows whose hidden status is retained.
+ window.mShowVisibleOnly=function(){localStorage.setItem('lm_mobile_view_mode','all');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
+ // SHOW ALL (Including Hidden): display hidden rows too, without clearing their hidden status.
+ window.mShowAll=function(){localStorage.setItem('lm_mobile_view_mode','allIncludingHidden');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
+ // HIDE REMOVE: clear the hidden list; no portfolio records are deleted.
+ window.mHideRemove=function(){localStorage.setItem('lm_mobile_hidden_rows','[]');localStorage.setItem('lm_mobile_view_mode','all');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
+ window.mClearSelection=function(){localStorage.setItem('lm_mobile_selected_rows','[]');mRender();mCloseDrawer();};
+ window.mShowFocused=function(){localStorage.setItem('lm_mobile_view_mode','focus');mRender();mCloseDrawer();};
+ window.mShowHidden=function(){localStorage.setItem('lm_mobile_view_mode','hidden');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
+ window.mApplyDrawerSearch=function(){mRender();};
  window.mOpenDetail=function(x){const body=document.getElementById('mDetailBody');body.innerHTML='<div class="m-detail-card"><div class="m-detail-grid"><div><b>Client ID</b><strong>'+esc(x.client)+'</strong></div><div><b>Symbol</b><strong>'+esc(x.symbol)+'</strong></div><div><b>Product</b><strong>'+esc(x.product)+'</strong></div><div><b>Exchange</b><strong>'+esc(x.exchange)+'</strong></div><div><b>Quantity</b><strong>'+esc(x.qty)+'</strong></div><div><b>Buy Price</b><strong>₹ '+esc(x.buy)+'</strong></div><div><b>LTP</b><strong>₹ '+esc(x.ltp)+'</strong></div><div><b>MTM</b><strong class="'+(x.mtm>=0?'m-profit':'m-loss')+'">'+(x.mtm>=0?'+':'-')+' ₹ '+Math.abs(x.mtm).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div></div><div class="m-detail-actions"><button type="button" class="m-detail-modify" onclick="mModifyDetail('+x.i+')">MODIFY</button><button type="button" class="m-detail-delete" onclick="mDeleteDetail('+x.i+')">DELETE</button></div></div>';document.getElementById('mDetail').classList.add('show')};
  window.mModifyDetail=function(i){const x=window._mRows&&window._mRows[i];const tr=x&&x.r;if(!tr){alert('Portfolio record not found.');return}const btn=tr.querySelector('.action .modify');if(!btn){alert('Modify access is not available for this account.');return}openEdit(btn)};
  window.mDeleteDetail=function(i){const x=window._mRows&&window._mRows[i];const tr=x&&x.r;if(!tr){alert('Portfolio record not found.');return}const btn=tr.querySelector('.action .delete');if(!btn){alert('Delete access is not available for this account.');return}deleteHolding(btn)};
@@ -1508,7 +1571,24 @@ window.mClearMultiClients=function(){document.querySelectorAll('.m-multiclient-c
 window.mApplyMultiClients=function(){const ids=[...document.querySelectorAll('.m-multiclient-check:checked')].map(c=>c.value);localStorage.setItem('lm_mobile_multi_clients',JSON.stringify(ids));mCloseMultiClients();mRender()};
 window.mDownloadSelectedPortfolio=function(){const ids=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase());if(!ids.length){alert('Select at least one client in Multi Clients first.');return}const wanted=new Set(ids);const data=rows.filter(x=>wanted.has(x.client));if(!data.length){alert('No portfolio records found for the selected clients.');return}const head=['Client ID','Symbol','Product','Exchange','MTM','LTP','Qty','Buy Price','Change','Trade Date'];const lines=[head.map(csvEscape).join(',')];data.forEach(x=>lines.push([x.client,x.symbol,x.product,x.exchange,x.mtm,x.ltp,x.qty,x.buy,Number(x.ltp)-Number(x.buy),x.date].map(csvEscape).join(',')));downloadText(lines.join('\n'),'lms_selected_clients_portfolio.csv')};
 window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');window.mCloseDrawer=()=>document.getElementById('mDrawer').classList.remove('show');
- window.mRefresh=()=>location.reload();window.mGoHome=()=>{mCloseDrawer();mCloseDetail();mClosePassword();window.scrollTo(0,0)};window.mGoAllClients=()=>{mCloseDrawer();mClosePassword();document.getElementById('mClientSearch').focus();document.getElementById('mClientSearch').value='';mRender()};window.mGoPassword=()=>{mCloseDrawer();mCloseDetail();document.getElementById('mPasswordPanel').classList.add('show');mFilterLoginUsers();};window.mClosePassword=()=>document.getElementById('mPasswordPanel').classList.remove('show');
+ const mFeaturePlaceholders={};
+ window.mOpenFeature=function(id,title){
+   if(document.getElementById('mFeaturePanel')?.classList.contains('show'))mCloseFeature();
+   mCloseDrawer();mCloseDetail();mClosePassword();
+   const panel=document.getElementById('mFeaturePanel'),body=document.getElementById('mFeatureBody'),el=document.getElementById(id);
+   if(!el){alert(title+' is not available in this page.');return;}
+   if(mFeaturePlaceholders[id]&&mFeaturePlaceholders[id].parentNode){body.innerHTML='';}
+   else{const marker=document.createComment('mobile-feature:'+id);el.parentNode.insertBefore(marker,el);mFeaturePlaceholders[id]=marker;}
+   body.innerHTML='';body.appendChild(el);document.getElementById('mFeatureTitle').textContent=title;panel.classList.add('show');
+   if(id==='agingDetailsCard'&&typeof window.filterAgingTable==='function')window.filterAgingTable();
+   if(id==='aging90DaysDetailsCard'&&typeof window.filterAging90DaysTable==='function')window.filterAging90DaysTable();
+ };
+ window.mCloseFeature=function(){
+   const body=document.getElementById('mFeatureBody');if(!body)return;
+   const el=body.firstElementChild;if(el){const id=el.id,marker=mFeaturePlaceholders[id];if(marker&&marker.parentNode){marker.parentNode.insertBefore(el,marker);marker.remove();delete mFeaturePlaceholders[id];}}
+   body.innerHTML='';document.getElementById('mFeaturePanel').classList.remove('show');
+ };
+ window.mRefresh=()=>location.reload();window.mGoHome=()=>{mCloseDrawer();mCloseDetail();mClosePassword();mCloseFeature();window.scrollTo(0,0)};window.mGoAllClients=()=>{mCloseDrawer();mClosePassword();document.getElementById('mClientSearch').focus();document.getElementById('mClientSearch').value='';mRender()};window.mGoPassword=()=>{mCloseDrawer();mCloseDetail();document.getElementById('mPasswordPanel').classList.add('show');mFilterLoginUsers();};window.mClosePassword=()=>document.getElementById('mPasswordPanel').classList.remove('show');
  window.mLoginChecks=()=>[...document.querySelectorAll('.m-login-check:checked')].map(x=>x.value);window.mUpdateLoginCount=()=>{const el=document.getElementById('mLoginCount');if(el)el.textContent=mLoginChecks().length+' selected';};window.mFilterLoginUsers=()=>{const q=(document.getElementById('mLoginSearch').value||'').trim().toLowerCase();document.querySelectorAll('.m-login-row').forEach(r=>{r.style.display=!q||(r.dataset.mLogin||'').includes(q)?'':'none'});mUpdateLoginCount()};window.mClearLoginSearch=()=>{document.getElementById('mLoginSearch').value='';mFilterLoginUsers()};
  window.mLoginAction=async(action)=>{const ids=mLoginChecks();if(!ids.length){alert('Select at least one client.');return}const word=action==='activate'?'ACTIVATE':'BLOCK';if(!confirm(word+' login for '+ids.length+' selected client(s)?'))return;try{const res=await fetch('/api/clients/login-control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_ids:ids,action})});const data=await res.json();if(!data.success){alert(data.message||data.error||('Could not '+word.toLowerCase()+' login'));return}alert(data.message||('Login '+action+'d successfully.'));location.reload()}catch(e){alert('Login control failed: '+e.message)}};window.mActivateSelected=()=>mLoginAction('activate');window.mBlockSelected=()=>mLoginAction('block');
  window.mResetSelected=async()=>{const ids=mLoginChecks();if(!ids.length){alert('Select at least one client.');return}if(!confirm('Reset password to Client ID for '+ids.length+' selected client(s)?'))return;try{const res=await fetch('/api/clients/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_ids:ids})});const data=await res.json();if(!data.success){alert(data.message||data.error||'Password reset failed');return}alert(data.message||'Password reset completed.')}catch(e){alert('Password reset failed: '+e.message)}};
