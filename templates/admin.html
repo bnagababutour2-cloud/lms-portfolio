@@ -1035,6 +1035,27 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 }
 </style>
 
+
+<style id="mobile-client-selection-toolbar-v6">
+@media(max-width:700px){
+ .m-client-control-stack{display:flex!important;flex-direction:column!important;gap:5px!important;padding:6px!important;margin-bottom:7px!important}
+ .m-control-line{display:flex;align-items:center;gap:4px;min-width:0}
+ .m-control-line button{flex:0 0 auto;border:1px solid #cbd9e8;border-radius:6px;background:#edf4fd;color:#062e70;padding:6px 7px;font-size:9px;font-weight:900;line-height:1.1;white-space:nowrap}
+ .m-control-actions,.m-control-filters,.m-control-search{overflow-x:auto;white-space:nowrap;scrollbar-width:none;padding:1px 0}
+ .m-control-actions::-webkit-scrollbar,.m-control-filters::-webkit-scrollbar,.m-control-search::-webkit-scrollbar{display:none}
+ .m-control-actions button{font-size:8.5px;padding:7px 6px}
+ .m-control-filters .m-filter-prefix{font-size:10px;font-weight:900;color:#062e70;padding:0 3px}
+ .m-control-filters .m-chip-link{height:26px;padding:0 7px}
+ .m-control-search input{width:104px;min-width:92px;flex:1 0 92px;height:29px;padding:4px 6px;font-size:10px}
+ .m-control-search .m-search-icon{font-size:17px;padding:2px 8px;height:29px}
+ .m-count-chip{flex:0 0 auto;background:#f5f8fc;border:1px solid #d8e4f0;border-radius:6px;padding:6px 5px;font-size:8px;font-weight:900;color:#536b84}
+ .m-count-chip b{color:#052d70;font-size:10px}
+ .m-control-search .m-client-action{display:none}
+ .m-control-search .m-client-action.is-ready{display:inline-block}
+ .m-selected-client-note{font-size:9px;color:#60748a;padding:0 3px}
+}
+</style>
+
 </head>
 <body>
 <header class="top"><div class="header-overlay"><div class="header-subtitle">ADMIN / SUPERVISOR PORTFOLIO &amp; DAILY CONTROL PANEL</div><div class="header-login">Logged in: {{ supervisor_name }} ({{ supervisor_id }}){% if not can_manage %} · VIEW ONLY{% endif %}</div></div></header>
@@ -1544,52 +1565,51 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       }
     </style>
 
-    <div class="m-top-controls-wrap" aria-label="Mobile Portfolio Search and Quick Filters">
-      <!-- Row 1: Client ID Search, Symbol Search, Small Action Buttons & Hidden Management Toggle -->
-      <div class="m-top-search-row">
-        <input id="mClientSearch" type="search" placeholder="Client ID" oninput="mFilter()" autocomplete="off">
-        <input id="mSymbolSearch" type="search" placeholder="Symbol" oninput="mFilter()" autocomplete="off">
-        <button type="button" class="m-mini-btn" onclick="mSelect10()">SEL 10</button>
-        <button type="button" class="m-mini-btn m-btn-hide" onclick="mHideSelected()">HIDE</button>
-        <button type="button" class="m-mini-btn m-btn-hidden-mgr" id="mHiddenMgrToggleBtn" onclick="mToggleHiddenMgr()">
-          HIDDEN (<span id="mTopHiddenCount">0</span>)
-        </button>
+    <div class="m-top-controls-wrap m-client-control-stack" aria-label="Mobile client selection and filters">
+      <div class="m-control-line m-control-actions">
+        <button type="button" onclick="mShowVisibleOnly()">ALL</button>
+        <button type="button" onclick="mHideSelected()">HIDE SELECTED</button>
+        <button type="button" onclick="mHideRemove()">HIDE REMOVE</button>
+        <button type="button" onclick="mToggleHideCount()">HIDE COUNT <b id="mHideCountValue">0</b></button>
+        <button type="button" onclick="mShowFocused()">FOCUS SELECTED</button>
+        <button type="button" onclick="mShowHidden()">SHOW HIDDEN</button>
+        <button type="button" onclick="mShowAll()">SHOW ALL</button>
       </div>
-
-      <!-- Expandable Hidden Management Search & Controls -->
+      <div class="m-control-line m-control-filters">
+        <span class="m-filter-prefix">H</span>
+        <button type="button" data-m-prefix="10" class="m-chip-link" onclick="mTogglePrefixFilter(event,'10')">10</button>
+        <button type="button" data-m-prefix="12" class="m-chip-link" onclick="mTogglePrefixFilter(event,'12')">12</button>
+        <button type="button" data-m-prefix="13" class="m-chip-link" onclick="mTogglePrefixFilter(event,'13')">13</button>
+        <button type="button" data-m-prefix="01" class="m-chip-link" onclick="mTogglePrefixFilter(event,'01')">01</button>
+        <button type="button" data-m-prefix="03" class="m-chip-link" onclick="mTogglePrefixFilter(event,'03')">03</button>
+        <button type="button" data-m-prefix="04" class="m-chip-link" onclick="mTogglePrefixFilter(event,'04')">04</button>
+        <button type="button" data-m-prefix="23" class="m-chip-link" onclick="mTogglePrefixFilter(event,'23')">23</button>
+        <button type="button" data-m-slab="0" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'0')">0</button>
+        <button type="button" data-m-slab="0-1" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'0-1')">0-1</button>
+        <button type="button" data-m-slab="1-5" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'1-5')">1-5</button>
+        <button type="button" data-m-slab="5-10" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'5-10')">5-10</button>
+        <button type="button" data-m-slab="10-25" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'10-25')">10-25</button>
+        <button type="button" data-m-slab="25-50" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'25-50')">25-50</button>
+        <button type="button" data-m-slab="50" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'50')">50</button>
+      </div>
+      <div class="m-control-line m-control-search">
+        <input id="mClientSearch" type="search" placeholder="Search client" oninput="mFilter()" autocomplete="off">
+        <button type="button" class="m-search-icon" aria-label="Search client" onclick="mFilter()">⌕</button>
+        <input id="mSymbolSearch" type="search" placeholder="Search symbol" oninput="mFilter()" autocomplete="off">
+        <span class="m-count-chip">ROWS <b id="mTotalRows">0</b></span>
+        <span class="m-count-chip">HIDDEN <b id="mTopHiddenCount">0</b></span>
+        <button type="button" onclick="mOpenSelectedAnalytics()">TRADE ANALYTICAL</button>
+        <button type="button" id="mCfBtn" class="m-client-action" onclick="mOpenSelectedClientFeature('clientFinancialDetailsCard','Client Financial Details')">CF</button>
+        <button type="button" id="mCaBtn" class="m-client-action" onclick="mOpenSelectedClientFeature('agingDetailsCard','Client Aging Details')">CA</button>
+        <button type="button" id="m90Btn" class="m-client-action" onclick="mOpenSelectedClientFeature('aging90DaysDetailsCard','90 Days Details')">90</button>
+        <button type="button" onclick="mOpenSelectedAnalytics()" aria-label="Show graphical analytics">◔ GRAPH</button>
+      </div>
+      <div class="m-selected-client-note" id="mSelectedClientNote">Select portfolio rows to activate CF, CA and 90.</div>
       <div class="m-hidden-mgr-bar" id="mHiddenMgrBar">
         <div class="m-hidden-mgr-top">
           <input id="mHiddenSearchInput" type="search" placeholder="Search hidden Client ID or Symbol..." oninput="mRender()">
           <button type="button" class="m-mini-btn" onclick="mClearHiddenSearch()">CLR</button>
         </div>
-        <div class="m-hidden-mgr-actions">
-          <button type="button" class="m-mini-btn" id="mModeVisibleBtn" onclick="mSetViewModeInline('all')">VISIBLE ONLY</button>
-          <button type="button" class="m-mini-btn" id="mModeOnlyHiddenBtn" onclick="mSetViewModeInline('hidden')">ONLY HIDDEN</button>
-          <button type="button" class="m-mini-btn" id="mModeAllIncBtn" onclick="mSetViewModeInline('allIncludingHidden')">SHOW ALL</button>
-          <button type="button" class="m-mini-btn m-btn-hide" onclick="mHideRemoveInline()">UNHIDE ALL</button>
-        </div>
-      </div>
-
-      <!-- Row 2: Client ID Prefix Buttons & Links (10, 12, 13, 01, 03, 04, 23) -->
-      <div class="m-quick-scroll-row" id="mPrefixButtonRow">
-        <a href="?m_prefix=10" data-m-prefix="10" class="m-chip-link" onclick="mTogglePrefixFilter(event,'10')">10</a>
-        <a href="?m_prefix=12" data-m-prefix="12" class="m-chip-link" onclick="mTogglePrefixFilter(event,'12')">12</a>
-        <a href="?m_prefix=13" data-m-prefix="13" class="m-chip-link" onclick="mTogglePrefixFilter(event,'13')">13</a>
-        <a href="?m_prefix=01" data-m-prefix="01" class="m-chip-link" onclick="mTogglePrefixFilter(event,'01')">01</a>
-        <a href="?m_prefix=03" data-m-prefix="03" class="m-chip-link" onclick="mTogglePrefixFilter(event,'03')">03</a>
-        <a href="?m_prefix=04" data-m-prefix="04" class="m-chip-link" onclick="mTogglePrefixFilter(event,'04')">04</a>
-        <a href="?m_prefix=23" data-m-prefix="23" class="m-chip-link" onclick="mTogglePrefixFilter(event,'23')">23</a>
-        <button type="button" class="m-chip-link m-chip-reset" onclick="mResetTopFilters()">ALL</button>
-      </div>
-
-      <!-- Row 3: Investment Slab Buttons & Links (0, 0-1, 1-5, 5-10, 10-25, 25-50) -->
-      <div class="m-quick-scroll-row" id="mSlabButtonRow">
-        <a href="?m_slab=0" data-m-slab="0" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'0')">0</a>
-        <a href="?m_slab=0-1" data-m-slab="0-1" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'0-1')">0-1</a>
-        <a href="?m_slab=1-5" data-m-slab="1-5" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'1-5')">1-5</a>
-        <a href="?m_slab=5-10" data-m-slab="5-10" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'5-10')">5-10</a>
-        <a href="?m_slab=10-25" data-m-slab="10-25" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'10-25')">10-25</a>
-        <a href="?m_slab=25-50" data-m-slab="25-50" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'25-50')">25-50</a>
       </div>
     </div>
 
@@ -1739,6 +1759,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
    if(slab==='5-10') return lakhs>5 && lakhs<=10;
    if(slab==='10-25') return lakhs>10 && lakhs<=25;
    if(slab==='25-50') return lakhs>25 && lakhs<=50;
+   if(slab==='50') return lakhs>50;
    return true;
  }
  function mSyncQuickFilterUi(){
@@ -1923,6 +1944,102 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
  window.mResetSelected=async()=>{const ids=mLoginChecks();if(!ids.length){alert('Select at least one client.');return}if(!confirm('Reset password to Client ID for '+ids.length+' selected client(s)?'))return;try{const res=await fetch('/api/clients/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_ids:ids})});const data=await res.json();if(!data.success){alert(data.message||data.error||'Password reset failed');return}alert(data.message||'Password reset completed.')}catch(e){alert('Password reset failed: '+e.message)}};
  window.mSetSelected=async()=>{const ids=mLoginChecks();if(!ids.length){alert('Select at least one client.');return}const password=prompt('Enter the new password for '+ids.length+' selected client(s):');if(password===null)return;if(password.trim().length<4){alert('Password must contain at least 4 characters.');return}const cp=prompt('Confirm the new password:');if(cp===null)return;if(password!==cp){alert('Passwords do not match.');return}try{const res=await fetch('/api/clients/set-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_ids:ids,password})});const data=await res.json();if(!data.success){alert(data.message||data.error||'Password update failed');return}alert(data.message||'Password updated successfully.')}catch(e){alert('Password update failed: '+e.message)}};
  function esc(v){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
+
+ // Mobile selection is interpreted at Client ID level: selecting any portfolio
+ // line selects that client's complete portfolio for analytics and client reports.
+ window.mSelectedClientIds=function(){
+   const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');
+   return [...new Set(rows.filter(x=>selected.includes(x.i)).map(x=>String(x.client||'').trim()).filter(Boolean))];
+ };
+ window.mUpdateHideCount=function(){
+   const el=document.getElementById('mHideCountValue');
+   if(el) el.textContent=String(JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]').length);
+ };
+ window.mToggleHideCount=function(){
+   const chips=document.querySelectorAll('.m-count-chip');
+   const hide=[...chips].some(el=>el.style.display!=='none');
+   chips.forEach(el=>el.style.display=hide?'none':'inline-block');
+   mUpdateHideCount();
+ };
+ window.mOpenSelectedAnalytics=function(){
+   const ids=mSelectedClientIds();
+   if(!ids.length){alert('Select at least one portfolio row first.');return;}
+   const input=document.getElementById('mAnalyticsClient');
+   if(input) input.value=ids.join(', ');
+   const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
+   if(note) note.textContent='Selected clients: '+ids.join(', ');
+   mOpenFeature('mAnalyticsCard','Trade Analytical');
+   mLoadSelectedClientAnalytics(ids);
+ };
+ window.mDrawSelectedDonut=function(donutId,legendId,items,kind){
+   const colors=['#0b55b5','#16a05a','#e0a400','#8b5cf6','#e05d44','#0891b2','#64748b','#db2777'];
+   const donut=document.getElementById(donutId),legend=document.getElementById(legendId);
+   if(!donut||!legend)return;
+   const clean=(items||[]).filter(x=>Number(x.value)!==0);
+   const total=clean.reduce((n,x)=>n+Math.abs(Number(x.value)||0),0);
+   if(!total){donut.style.background='#e8eef5';donut.querySelector('span').textContent='No data';legend.textContent='No data available.';return;}
+   let pos=0;const stops=[];
+   clean.forEach((x,i)=>{const pct=Math.abs(Number(x.value)||0)/total*100;const color=kind==='pnl'?(Number(x.value)>=0?'#16a05a':'#d62828'):colors[i%colors.length];stops.push(color+' '+pos+'% '+(pos+pct)+'%');pos+=pct;});
+   donut.style.background='conic-gradient('+stops.join(',')+')';
+   const center=kind==='pnl'?clean.reduce((n,x)=>n+Number(x.value||0),0):total;
+   donut.querySelector('span').textContent='₹ '+Math.abs(center).toLocaleString('en-IN',{maximumFractionDigits:0});
+   legend.innerHTML=clean.map((x,i)=>{const color=kind==='pnl'?(Number(x.value)>=0?'#16a05a':'#d62828'):colors[i%colors.length];return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+color+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b>₹ '+Math.abs(Number(x.value)||0).toLocaleString('en-IN',{maximumFractionDigits:0})+'</b></div>';}).join('');
+ };
+ window.mLoadSelectedClientAnalytics=async function(ids){
+   const msg=document.getElementById('mAnaMessage');
+   if(msg) msg.textContent='Loading selected clients…';
+   try{
+     const payloads=await Promise.all(ids.map(async cid=>{
+       const r=await fetch('/api/admin/client-analytics/'+encodeURIComponent(cid),{credentials:'same-origin',cache:'no-store'});
+       const d=await r.json(); if(!r.ok||!d.success) throw new Error(d.message||('Could not load '+cid));
+       return {cid,d};
+     }));
+     const sum=(arr,key)=>arr.reduce((n,x)=>n+(Number(x.d[key])||0),0);
+     const merge=(key,valueKey)=>{const map=new Map();payloads.forEach(({cid,d})=>(d[key]||[]).forEach(x=>{
+       const name=String(x.name||'Unclassified');map.set(name,(map.get(name)||0)+(Number(x[valueKey])||0));
+     }));return [...map].map(([name,value])=>({name,value}));};
+     const totalInvestment=sum(payloads,'total_invested'), totalPnl=sum(payloads,'total_pnl');
+     document.getElementById('mAnaInvestment').textContent='₹ '+Math.abs(totalInvestment).toLocaleString('en-IN',{maximumFractionDigits:2});
+     const pnl=document.getElementById('mAnaPnl');pnl.textContent=(totalPnl>=0?'+':'−')+'₹ '+Math.abs(totalPnl).toLocaleString('en-IN',{maximumFractionDigits:2});pnl.style.color=totalPnl>=0?'#128a43':'#d62828';
+     document.getElementById('mAnaCompanies').textContent=new Set(payloads.flatMap(x=>(x.d.companies||[]).map(c=>c.name))).size;
+     const dayKeys=['week','month','quarter','financial_year'];
+     ['mAnaWeek','mAnaMonth','mAnaQuarter','mAnaFY'].forEach((id,i)=>document.getElementById(id).textContent=payloads.reduce((n,x)=>n+(Number(x.d.trading_days?.[dayKeys[i]])||0),0));
+     mDrawSelectedDonut('mAnaCompanyDonut','mAnaCompanyLegend',merge('companies','invested'),'investment');
+     mDrawSelectedDonut('mAnaPnlDonut','mAnaPnlLegend',merge('companies','pnl'),'pnl');
+     mDrawSelectedDonut('mAnaIndustryDonut','mAnaIndustryLegend',merge('industries','invested'),'investment');
+     mDrawSelectedDonut('mAnaCapDonut','mAnaCapLegend',merge('market_caps','invested'),'investment');
+     if(msg) msg.textContent='Analytics aggregated for '+ids.length+' selected client(s): '+ids.join(', ')+'.';
+   }catch(err){if(msg)msg.textContent=err.message;}
+ };
+ window.mOpenSelectedClientFeature=function(id,title){
+   const ids=mSelectedClientIds();
+   if(!ids.length){alert('Select at least one portfolio row first.');return;}
+   const cid=ids[0];
+   const mappings=[
+     ['finTableSearch','filterFinancialTable'],
+     ['agingTableSearch','filterAgingTable'],
+     ['aging90DaysTableSearch','filterAging90DaysTable']
+   ];
+   const target=id==='clientFinancialDetailsCard'?mappings[0]:(id==='agingDetailsCard'?mappings[1]:mappings[2]);
+   const search=document.getElementById(target[0]);
+   if(search) search.value=cid;
+   if(typeof window[target[1]]==='function') window[target[1]](cid,true);
+   if(ids.length>1){
+     const message='Reports currently accept one Client ID at a time. Showing the first selected client: '+cid;
+     const note=document.getElementById('mSelectedClientNote');if(note)note.textContent=message;
+   }
+   mOpenFeature(id,title);
+ };
+ const _mRenderSelectionSync=window.mRender;
+ window.mRender=function(){
+   _mRenderSelectionSync();
+   const ids=mSelectedClientIds();
+   ['mCfBtn','mCaBtn','m90Btn'].forEach(id=>{const b=document.getElementById(id);if(b)b.classList.toggle('is-ready',ids.length>0);});
+   const note=document.getElementById('mSelectedClientNote');
+   if(note) note.textContent=ids.length?('Selected client(s): '+ids.join(', ')):'Select portfolio rows to activate CF, CA and 90.';
+   mUpdateHideCount();
+ };
+
  mRender();
 })();
 </script>
