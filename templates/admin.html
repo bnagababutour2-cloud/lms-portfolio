@@ -1346,7 +1346,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     </div>
   </div>
   <div class="logbook-layout">
-    <div class="logbook-client-panel"><b style="color:#052d70;font-size:13px">Matching Clients</b><div class="sub" style="margin-top:4px">Search or select a client code to view portfolio analytics.</div><div class="logbook-client-search-row"><input id="logbookClientSearchInput" type="text" placeholder="Client ID or name..." onkeydown="if(event.key==='Enter'){event.preventDefault();window.searchLogbookClients();}"><button type="button" class="btn" id="logbookClientSearchBtn" onclick="window.searchLogbookClients()">SEARCH</button></div><div class="logbook-client-list" id="logbookClientList"><div class="logbook-empty">Select a trade-recency filter above.</div></div></div>
+    <div class="logbook-client-panel"><b style="color:#052d70;font-size:13px">Matching Clients</b><div class="sub" style="margin-top:4px">Search or select a client code to view portfolio analytics.</div><div class="logbook-client-search-row"><input id="logbookClientSearchInput" type="text" placeholder="Client ID or name..." onkeydown="if(event.key==='Enter'){event.preventDefault();window.searchLogbookClients();}"><button type="button" class="btn" id="logbookClientSearchBtn" onclick="window.searchLogbookClients()">SEARCH</button></div><div class="logbook-client-search-row" id="mobileLogbookSymbolSearchRow"><input id="mobileLogbookSymbolSearch" type="search" placeholder="Search symbol(s): TCS, INFY, RELIANCE" aria-label="Search one or more portfolio symbols"><button type="button" class="btn" onclick="window.clearMobileLogbookSymbolSearch()">CLEAR SYMBOL</button></div><div class="logbook-client-list" id="logbookClientList"><div class="logbook-empty">Select a trade-recency filter above.</div></div></div>
     <div class="logbook-chart-panel">
       <div class="logbook-metrics-7 logbook-client-metrics-row" id="logbookTradingDays">
         <div class="logbook-kpi logbook-client-kpi"><small>CLIENT</small><strong id="logbookSelectedClient">No client selected</strong></div>
@@ -3312,6 +3312,8 @@ window.setLogbookFilter=async function(filter,button){
    }).join('');
  }
 
+ window.refreshLogbookForMobileSymbol=function(){if(selectedLogbookClient)selectLogbookClient(selectedLogbookClient,{skipServerAnalytics:true});};
+
  function selectLogbookClient(clientId, options={}){
    selectedLogbookClient=clientId;
    // Always sync Client Financial Details to the hovered/selected client.
@@ -3331,7 +3333,8 @@ window.setLogbookFilter=async function(filter,button){
    if(aging90SearchInput){aging90SearchInput.value=finClientId;}
    if(typeof window.filterAging90DaysTable==='function'){window.filterAging90DaysTable(finClientId, true);}
    document.querySelectorAll('[data-logbook-client]').forEach(b=>b.classList.toggle('active',b.dataset.logbookClient===clientId));
-   const rows=allPortfolioRows().filter(r=>(r.dataset.client||r.cells[1]?.textContent.trim()).toUpperCase()===clientId.toUpperCase());
+   const _mobileSymTerms=(document.getElementById('mobileLogbookSymbolSearch')?.value||'').toUpperCase().split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);
+   const rows=allPortfolioRows().filter(r=>(r.dataset.client||r.cells[1]?.textContent.trim()).toUpperCase()===clientId.toUpperCase()&&(!_mobileSymTerms.length||_mobileSymTerms.some(t=>(r.cells[2]?.textContent||r.dataset.symbol||'').toUpperCase().includes(t))));
    if(!rows.length){clearLogbookCharts();return;}
 
    const companies=new Map(),industries=new Map(),marketCaps=new Map();
@@ -3413,7 +3416,7 @@ window.setLogbookFilter=async function(filter,button){
    renderDonut('logbookIndustryDonut','logbookIndustryLegend',byIndustry,byIndustry.reduce((a,x)=>a+Math.abs(x.value),0),'industry');
    renderDonut('logbookMarketCapDonut','logbookMarketCapLegend',byMarketCap,byMarketCap.reduce((a,x)=>a+Math.abs(x.value),0),'cap');
 
-   if(options.skipServerAnalytics) return; // Hover updates local charts only; avoid slow analytics request.
+   if(options.skipServerAnalytics || _mobileSymTerms.length) return; // Local symbol-filtered rows must remain the source for mobile charts.
    fetch('/api/admin/client-analytics/'+encodeURIComponent(clientId),{credentials:'same-origin',cache:'no-store'})
      .then(r=>r.json())
      .then(data=>{
@@ -5955,4 +5958,71 @@ async function deleteClientPortfolioFromQuickBox(){
 }
 </script>
 
+
+<style id="mobile-full-trade-logbook-v1">
+@media(max-width:700px){
+  #mobileTradeLogbookMount{display:block!important;width:100%;margin:8px 0 14px;}
+  #mobileTradeLogbookMount #tradeLogbookCard{display:block!important;width:100%!important;max-width:100%!important;margin:0!important;padding:9px!important;box-sizing:border-box!important;overflow:visible!important;}
+  #mobileTradeLogbookMount .logbook-title-row{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;}
+  #mobileTradeLogbookMount .logbook-title-row .title{white-space:normal!important;font-size:16px!important;}
+  #mobileTradeLogbookMount .logbook-filter-row{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;max-width:100%!important;padding:6px!important;}
+  #mobileTradeLogbookMount .logbook-filter-row .btn{flex:0 0 auto!important;font-size:10px!important;padding:7px 9px!important;}
+  #mobileTradeLogbookMount .logbook-layout{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:9px!important;}
+  #mobileTradeLogbookMount .logbook-client-panel,#mobileTradeLogbookMount .logbook-chart-panel{min-width:0!important;width:100%!important;max-width:100%!important;}
+  #mobileTradeLogbookMount .logbook-client-list{max-height:190px!important;overflow-y:auto!important;}
+  #mobileTradeLogbookMount .logbook-client-search-row{display:flex!important;gap:5px!important;width:100%!important;margin-top:6px!important;}
+  #mobileTradeLogbookMount .logbook-client-search-row input{min-width:0!important;flex:1 1 auto!important;width:1%!important;font-size:12px!important;padding:9px!important;}
+  #mobileTradeLogbookMount .logbook-client-search-row button{flex:0 0 auto!important;font-size:10px!important;padding:7px!important;white-space:nowrap!important;}
+  #mobileTradeLogbookMount .logbook-client-metrics-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;}
+  #mobileTradeLogbookMount .logbook-charts,#mobileTradeLogbookMount .logbook-charts-bottom{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;margin-top:8px!important;}
+  #mobileTradeLogbookMount .logbook-chart{display:grid!important;grid-template-columns:minmax(105px,125px) minmax(0,1fr)!important;gap:6px!important;padding:8px!important;min-width:0!important;}
+  #mobileTradeLogbookMount .logbook-chart h4{grid-column:1/-1!important;font-size:11px!important;}
+  #mobileTradeLogbookMount .logbook-donut{width:112px!important;height:112px!important;}
+  #mobileTradeLogbookMount .logbook-donut:after{inset:22px!important;}
+  #mobileTradeLogbookMount .logbook-legend{min-width:0!important;max-height:160px!important;overflow:auto!important;font-size:10px!important;}
+  #mobileTradeLogbookMount .logbook-note{font-size:10px!important;line-height:1.4!important;}
+}
+@media(min-width:390px) and (max-width:700px){#mobileTradeLogbookMount .logbook-charts{grid-template-columns:repeat(2,minmax(0,1fr))!important}#mobileTradeLogbookMount .logbook-charts-bottom{grid-template-columns:repeat(2,minmax(0,1fr))!important}#mobileTradeLogbookMount .logbook-chart{grid-template-columns:1fr!important}#mobileTradeLogbookMount .logbook-chart h4{grid-column:1!important}}
+</style>
+<script id="mobile-full-trade-logbook-controller-v1">
+(function(){
+  function mountMobileLogbook(){
+    const mobile=window.matchMedia&&window.matchMedia('(max-width:700px)').matches;
+    const card=document.getElementById('tradeLogbookCard');
+    const main=document.querySelector('#mobileAdmin .m-body');
+    if(!card||!main)return;
+    let mount=document.getElementById('mobileTradeLogbookMount');
+    if(mobile){
+      if(!mount){mount=document.createElement('section');mount.id='mobileTradeLogbookMount';mount.setAttribute('aria-label','Trade Logbook and Client Analytics');}
+      if(mount.parentNode!==main){
+        const analytics=document.getElementById('mAnalyticsCard');
+        if(analytics&&analytics.parentNode===main)main.insertBefore(mount,analytics);
+        else main.appendChild(mount);
+      }
+      if(card.parentNode!==mount)mount.appendChild(card);
+      card.classList.remove('logbook-desktop-card');
+      card.style.setProperty('display','block','important');
+    }else{
+      const placeholder=document.getElementById('tradeLogbookDesktopPlaceholder');
+      if(placeholder&&placeholder.parentNode)placeholder.parentNode.insertBefore(card,placeholder);
+      if(mount)mount.remove();
+      card.classList.add('logbook-desktop-card');
+      card.style.removeProperty('display');
+    }
+  }
+  window.clearMobileLogbookSymbolSearch=function(){
+    const input=document.getElementById('mobileLogbookSymbolSearch');if(input)input.value='';
+    if(typeof window.refreshLogbookForMobileSymbol==='function')window.refreshLogbookForMobileSymbol();
+  };
+  function init(){
+    const card=document.getElementById('tradeLogbookCard');
+    if(card&&!document.getElementById('tradeLogbookDesktopPlaceholder')){const ph=document.createElement('div');ph.id='tradeLogbookDesktopPlaceholder';card.parentNode.insertBefore(ph,card);}
+    mountMobileLogbook();
+    const sym=document.getElementById('mobileLogbookSymbolSearch');
+    if(sym&&!sym.dataset.bound){sym.dataset.bound='1';sym.addEventListener('input',()=>window.refreshLogbookForMobileSymbol());sym.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();window.refreshLogbookForMobileSymbol();}});}
+    window.addEventListener('resize',mountMobileLogbook,{passive:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
 </body></html>
