@@ -1652,7 +1652,6 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         <button type="button" id="m90Btn" class="m-client-action" onclick="mOpenSelectedClientFeature('aging90DaysDetailsCard','90 Days Details')">90</button>
         <button type="button" onclick="mOpenSelectedAnalytics()" aria-label="Show graphical analytics">◔ GRAPH</button>
       </div>
-      <div class="m-selected-client-note" id="mSelectedClientNote">Select portfolio rows to activate CF, CA and 90.</div>
       <div class="m-hidden-mgr-bar" id="mHiddenMgrBar">
         <div class="m-hidden-mgr-top">
           <input id="mHiddenSearchInput" type="search" placeholder="Search hidden Client ID or Symbol..." oninput="mRender()">
@@ -2381,7 +2380,6 @@ window.mOpenSelectedClientFeature=function(id,title){
    if(typeof window[target[1]]==='function') window[target[1]](cid,true);
    if(ids.length>1){
      const message='Reports currently accept one Client ID at a time. Showing the first selected client: '+cid;
-     const note=document.getElementById('mSelectedClientNote');if(note)note.textContent=message;
    }
    mOpenFeature(id,title);
  };
@@ -2390,8 +2388,6 @@ window.mOpenSelectedClientFeature=function(id,title){
    _mRenderSelectionSync();
    const ids=mSelectedClientIds();
    ['mCfBtn','mCaBtn','m90Btn'].forEach(id=>{const b=document.getElementById(id);if(b)b.classList.toggle('is-ready',ids.length>0);});
-   const note=document.getElementById('mSelectedClientNote');
-   if(note) note.textContent=ids.length?('Selected client(s): '+ids.join(', ')):'Select portfolio rows to activate CF, CA and 90.';
    mUpdateHideCount();
  };
 
