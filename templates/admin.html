@@ -1103,6 +1103,128 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
   #mAnalyticsCard .m-symbol-client-row b{color:#052d70;white-space:nowrap}
 }
 </style>
+
+<style id="client-mobile-trade-analytical-table-style">
+/* Mobile Trade Analytical Table (visible in Mobile view; does not affect Desktop) */
+#mClientTradeAnalyticalBox { display: none; }
+@media (max-width: 700px) {
+  #mobileAdmin #mClientTradeAnalyticalBox {
+    display: block !important;
+    margin-top: 10px;
+    background: #ffffff;
+    border: 1px solid #d4e0ee;
+    border-radius: 10px;
+    padding: 9px;
+    box-shadow: 0 2px 8px rgba(5,45,112,.06);
+  }
+  #mobileAdmin .m-cta-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 7px;
+  }
+  #mobileAdmin .m-cta-head b {
+    font-size: 12px;
+    color: #052d70;
+    font-weight: 900;
+  }
+  #mobileAdmin .m-cta-tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  #mobileAdmin .m-cta-tab {
+    border: 1px solid #cbd9e8;
+    background: #edf4fd;
+    color: #062e70;
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-size: 9px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  #mobileAdmin .m-cta-tab.active {
+    background: #0b55b5;
+    color: #ffffff;
+    border-color: #0b55b5;
+  }
+  #mobileAdmin .m-cta-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  #mobileAdmin .m-cta-sum-card {
+    border: 1px solid #dce6f0;
+    border-radius: 7px;
+    padding: 5px 6px;
+    background: #f8fbff;
+    min-width: 0;
+  }
+  #mobileAdmin .m-cta-sum-card small {
+    display: block;
+    font-size: 8px;
+    font-weight: 800;
+    color: #60748a;
+  }
+  #mobileAdmin .m-cta-sum-card strong {
+    display: block;
+    font-size: 11px;
+    font-weight: 900;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #mobileAdmin .m-cta-table-wrap {
+    max-height: 290px;
+    overflow: auto;
+    border: 1px solid #dce6f0;
+    border-radius: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  #mobileAdmin table.m-cta-table {
+    width: 100%;
+    min-width: 460px;
+    border-collapse: collapse;
+    font-size: 10px;
+  }
+  #mobileAdmin table.m-cta-table th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #062e70;
+    color: #ffffff;
+    padding: 6px 6px;
+    text-align: left;
+    font-size: 9px;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  #mobileAdmin table.m-cta-table td {
+    padding: 6px 6px;
+    border-bottom: 1px solid #eaf0f6;
+    font-size: 10px;
+    font-weight: 700;
+    color: #14263d;
+    white-space: nowrap;
+  }
+  #mobileAdmin table.m-cta-table tr:nth-child(even) td {
+    background: #f9fbfe;
+  }
+  #mobileAdmin .m-cta-profit {
+    color: #128a43 !important;
+    font-weight: 900 !important;
+  }
+  #mobileAdmin .m-cta-loss {
+    color: #d62828 !important;
+    font-weight: 900 !important;
+  }
+}
+</style>
+
 </head>
 <body>
 <header class="top"><div class="header-overlay"><div class="header-subtitle">ADMIN / SUPERVISOR PORTFOLIO &amp; DAILY CONTROL PANEL</div><div class="header-login">Logged in: {{ supervisor_name }} ({{ supervisor_id }}){% if not can_manage %} · VIEW ONLY{% endif %}</div></div></header>
@@ -1697,6 +1819,43 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         <div class="m-ana-chart"><b>Investment by Industry</b><div class="m-ana-donut" id="mAnaIndustryDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaIndustryLegend">Select a client.</div></div>
         <div class="m-ana-chart"><b>Market Cap Allocation</b><div class="m-ana-donut" id="mAnaCapDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaCapLegend">Select a client.</div></div>
       </div>
+      
+      <div id="mClientTradeAnalyticalBox" aria-label="Client Trade Analytical Table">
+        <div class="m-cta-head">
+          <b>TRADE ANALYTICAL TABLE (PROFIT, LOSS &amp; DONUTS)</b>
+          <div class="m-cta-tabs" id="mCtaTabs">
+            <button type="button" class="m-cta-tab active" data-cta-tab="all" onclick="window.mSetCtaTab('all',this)">ALL</button>
+            <button type="button" class="m-cta-tab" data-cta-tab="profit" onclick="window.mSetCtaTab('profit',this)">PROFIT</button>
+            <button type="button" class="m-cta-tab" data-cta-tab="loss" onclick="window.mSetCtaTab('loss',this)">LOSS</button>
+            <button type="button" class="m-cta-tab" data-cta-tab="company" onclick="window.mSetCtaTab('company',this)">COMPANY</button>
+            <button type="button" class="m-cta-tab" data-cta-tab="industry" onclick="window.mSetCtaTab('industry',this)">INDUSTRY</button>
+            <button type="button" class="m-cta-tab" data-cta-tab="cap" onclick="window.mSetCtaTab('cap',this)">CAP</button>
+          </div>
+        </div>
+        <div class="m-cta-summary">
+          <div class="m-cta-sum-card"><small>TOTAL PROFIT</small><strong id="mCtaTotalProfit" class="m-cta-profit">+₹0.00</strong></div>
+          <div class="m-cta-sum-card"><small>TOTAL LOSS</small><strong id="mCtaTotalLoss" class="m-cta-loss">−₹0.00</strong></div>
+          <div class="m-cta-sum-card"><small>DONUT ITEMS</small><strong id="mCtaItemCount" style="color:#052d70">0</strong></div>
+        </div>
+        <div class="m-cta-table-wrap">
+          <table class="m-cta-table" id="mClientTradeAnalyticalTable">
+            <thead>
+              <tr>
+                <th>Donut / Group</th>
+                <th>Item</th>
+                <th style="text-align:right">Investment</th>
+                <th style="text-align:right">Profit</th>
+                <th style="text-align:right">Loss</th>
+                <th style="text-align:right">Share %</th>
+              </tr>
+            </thead>
+            <tbody id="mClientTradeAnalyticalBody">
+              <tr><td colspan="6" style="text-align:center;padding:12px;color:#60748a">Select or load a client to view trade analytical table.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="m-analytics-foot" id="mAnaMessage">Data is calculated from this client's holdings. Unmapped symbols are Unclassified.</div>
     </section>
   </main>
@@ -2257,6 +2416,7 @@ window.mOpenSelectedAnalytics=function(){
    mDrawSelectedDonut('mAnaLossDonut','mAnaLossLegend',pnlItems.filter(x=>x.value<0),'loss');
    mDrawSelectedDonut('mAnaIndustryDonut','mAnaIndustryLegend',industries,'investment');
    mDrawSelectedDonut('mAnaCapDonut','mAnaCapLegend',caps,'investment');
+   if(typeof window.mRenderClientTradeAnalyticalTable==='function')window.mRenderClientTradeAnalyticalTable(merged);
  }
  window.mLoadSelectedClientAnalytics=async function(ids,forceRefresh,symbolTerms){
   ids=[...new Set((ids||[]).map(x=>String(x||'').trim()).filter(Boolean))];
@@ -6187,5 +6347,131 @@ async function deleteClientPortfolioFromQuickBox(){
   white-space:nowrap !important;
 }
 </style>
+
+
+<script id="client-mobile-trade-analytical-table-script">
+(function(){
+  let activeCtaTab = 'all';
+  let lastCtaPayload = null;
+
+  function fmtRupee(v){
+    const n = Number(v) || 0;
+    return '₹' + Math.abs(n).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+  function escCta(v){
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  }
+
+  window.mSetCtaTab = function(tab, btn){
+    activeCtaTab = tab || 'all';
+    document.querySelectorAll('#mCtaTabs .m-cta-tab').forEach(b => b.classList.toggle('active', b.dataset.ctaTab === activeCtaTab));
+    if(lastCtaPayload) window.mRenderClientTradeAnalyticalTable(lastCtaPayload);
+  };
+
+  window.mRenderClientTradeAnalyticalTable = function(merged){
+    lastCtaPayload = merged || lastCtaPayload;
+    const body = document.getElementById('mClientTradeAnalyticalBody');
+    const profSumEl = document.getElementById('mCtaTotalProfit');
+    const lossSumEl = document.getElementById('mCtaTotalLoss');
+    const cntEl = document.getElementById('mCtaItemCount');
+    if(!body || !merged) return;
+
+    const companies = Array.isArray(merged.companies) ? merged.companies : [];
+    const industries = Array.isArray(merged.industries) ? merged.industries : [];
+    const caps = Array.isArray(merged.market_caps) ? merged.market_caps : [];
+
+    const totalProfit = companies.filter(x => Number(x.pnl) > 0).reduce((s, x) => s + Number(x.pnl), 0);
+    const totalLoss = companies.filter(x => Number(x.pnl) < 0).reduce((s, x) => s + Math.abs(Number(x.pnl)), 0);
+    if(profSumEl) profSumEl.textContent = '+' + fmtRupee(totalProfit);
+    if(lossSumEl) lossSumEl.textContent = '−' + fmtRupee(totalLoss);
+
+    const rows = [];
+    const compInvTotal = companies.reduce((s, x) => s + Math.abs(Number(x.invested ?? x.investment) || 0), 0) || 1;
+    const indInvTotal = industries.reduce((s, x) => s + Math.abs(Number(x.invested) || 0), 0) || 1;
+    const capInvTotal = caps.reduce((s, x) => s + Math.abs(Number(x.invested) || 0), 0) || 1;
+
+    companies.forEach(c => {
+      const inv = Number(c.invested ?? c.investment) || 0;
+      const pnl = Number(c.pnl) || 0;
+      const pVal = pnl > 0 ? pnl : 0;
+      const lVal = pnl < 0 ? Math.abs(pnl) : 0;
+      const share = ((Math.abs(inv) / compInvTotal) * 100).toFixed(1) + '%';
+      rows.push({
+        group: 'company',
+        donutLabel: 'Company Donut',
+        name: c.name || 'Unknown',
+        investment: inv,
+        profit: pVal,
+        loss: lVal,
+        share
+      });
+    });
+
+    industries.forEach(ind => {
+      const inv = Number(ind.invested) || 0;
+      rows.push({
+        group: 'industry',
+        donutLabel: 'Industry Donut',
+        name: ind.name || 'Unclassified',
+        investment: inv,
+        profit: 0,
+        loss: 0,
+        share: ((Math.abs(inv) / indInvTotal) * 100).toFixed(1) + '%'
+      });
+    });
+
+    caps.forEach(cap => {
+      const inv = Number(cap.invested) || 0;
+      rows.push({
+        group: 'cap',
+        donutLabel: 'Market Cap Donut',
+        name: cap.name || 'Unclassified',
+        investment: inv,
+        profit: 0,
+        loss: 0,
+        share: ((Math.abs(inv) / capInvTotal) * 100).toFixed(1) + '%'
+      });
+    });
+
+    let filtered = rows;
+    if(activeCtaTab === 'profit') filtered = rows.filter(r => r.group === 'company' && r.profit > 0);
+    else if(activeCtaTab === 'loss') filtered = rows.filter(r => r.group === 'company' && r.loss > 0);
+    else if(activeCtaTab === 'company') filtered = rows.filter(r => r.group === 'company');
+    else if(activeCtaTab === 'industry') filtered = rows.filter(r => r.group === 'industry');
+    else if(activeCtaTab === 'cap') filtered = rows.filter(r => r.group === 'cap');
+
+    if(cntEl) cntEl.textContent = String(filtered.length);
+
+    if(!filtered.length){
+      body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:12px;color:#60748a">No analytical items in this tab.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = filtered.map(r => `
+      <tr>
+        <td>${escCta(r.donutLabel)}</td>
+        <td style="font-weight:800;color:#052d70">${escCta(r.name)}</td>
+        <td style="text-align:right">${fmtRupee(r.investment)}</td>
+        <td style="text-align:right" class="${r.profit > 0 ? 'm-cta-profit' : ''}">${r.profit > 0 ? '+' + fmtRupee(r.profit) : '—'}</td>
+        <td style="text-align:right" class="${r.loss > 0 ? 'm-cta-loss' : ''}">${r.loss > 0 ? '−' + fmtRupee(r.loss) : '—'}</td>
+        <td style="text-align:right">${escCta(r.share)}</td>
+      </tr>
+    `).join('');
+  };
+
+  const origRenderPayload = window._mRenderAnalyticsPayload;
+  if(typeof origRenderPayload === 'function'){
+    window._mRenderAnalyticsPayload = function(merged){
+      const res = origRenderPayload.apply(this, arguments);
+      try { window.mRenderClientTradeAnalyticalTable(merged); } catch(_e){}
+      return res;
+    };
+  }
+  // Auto-populate if analytics already loaded before script initialized
+  window.addEventListener('DOMContentLoaded', function(){
+    if(lastCtaPayload) window.mRenderClientTradeAnalyticalTable(lastCtaPayload);
+  });
+})();
+</script>
 
 </body></html>
