@@ -1203,7 +1203,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 <button class="btn light" onclick="clearRowSelection()">CLEAR</button>
 <button class="btn green" onclick="downloadSelectedRows()">DOWNLOAD SELECTED</button>
 {% if can_manage %}<button class="btn red" onclick="deleteSelectedRows()">DELETE SELECTED</button>{% endif %}
-<span class="pill" id="rowCount">0 selected</span></span></span></span><div class="logbook-filter-row logbook-filter-duplicate" aria-label="Trade recency quick filters"><span class="logbook-filter-label">Logbook:</span><button type="button" class="btn light" data-logbook-filter="all" onclick="setLogbookFilter('all',this)">ALL</button><button type="button" class="btn light" data-logbook-filter="0-9" onclick="setLogbookFilter('0-9',this)">TRADED IN LAST 10 DAYS</button><button type="button" class="btn light" data-logbook-filter="10-29" onclick="setLogbookFilter('10-29',this)">10–30 DAYS</button><button type="button" class="btn light" data-logbook-filter="30-59" onclick="setLogbookFilter('30-59',this)">30–60 DAYS</button><button type="button" class="btn light" data-logbook-filter="60+" onclick="setLogbookFilter('60+',this)">ABOVE 60 DAYS</button><button type="button" class="btn light" onclick="clearLogbookFilterState()">CLEAR</button></div></div>
+<span class="pill" id="rowCount">0 selected</span></span></span></span><div class="logbook-filter-row logbook-filter-duplicate" aria-label="Trade recency quick filters"><button type="button" class="btn light" data-logbook-filter="all" onclick="setLogbookFilter('all',this)">ALL</button><button type="button" class="btn light" data-logbook-filter="0-9" onclick="setLogbookFilter('0-9',this)">LAST 10</button><button type="button" class="btn light" data-logbook-filter="10-29" onclick="setLogbookFilter('10-29',this)">10-30</button><button type="button" class="btn light" data-logbook-filter="30-59" onclick="setLogbookFilter('30-59',this)">30-60</button><button type="button" class="btn light" data-logbook-filter="60+" onclick="setLogbookFilter('60+',this)">&gt;60</button><button type="button" class="btn light" onclick="clearLogbookFilterState()">CLEAR</button></div></div>
 <div class="table-wrap"><table id="portfolioTable"><thead><tr>
 <th><input class="check" type="checkbox" onchange="toggleAllRows(this)"></th>
 <th>Client <span class="sortbtn"><button onclick="sortTable(1,true)">▲</button><button onclick="sortTable(1,false)">▼</button></span></th>
@@ -1346,7 +1346,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 </div>
 
 <div class="card logbook-desktop-card" id="tradeLogbookCard">
-  <div class="logbook-filter-row" id="lms-recency-bar" aria-label="Trade recency logbook filters" style="margin-bottom:12px;padding:7px 9px;background:#f4f8fd;border:1px solid #d8e4f0;border-radius:9px;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;gap:5px;align-items:center"><span style="font-size:10px;font-weight:900;color:#052d70;margin-right:2px">Logbook:</span><button type="button" class="btn light" data-logbook-filter="all" onclick="setLogbookFilter('all',this)">ALL</button><button type="button" class="btn light" data-logbook-filter="0-9" onclick="setLogbookFilter('0-9',this)">TRADED IN LAST 10 DAYS</button><button type="button" class="btn light" data-logbook-filter="10-29" onclick="setLogbookFilter('10-29',this)">10–30 DAYS</button><button type="button" class="btn light" data-logbook-filter="30-59" onclick="setLogbookFilter('30-59',this)">30–60 DAYS</button><button type="button" class="btn light" data-logbook-filter="60+" onclick="setLogbookFilter('60+',this)">ABOVE 60 DAYS</button><button type="button" class="btn light" onclick="clearLogbookFilterState()">CLEAR</button><div class="logbook-inline-stats" aria-label="Client trading statistics"><div class="logbook-inline-stat"><small>COMPANIES HELD</small><strong id="logbookCompanyCount">—</strong></div><div class="logbook-inline-stat"><small>THIS WEEK</small><strong id="daysWeek" class="logbook-days-value">—</strong></div><div class="logbook-inline-stat"><small>THIS MONTH</small><strong id="daysMonth" class="logbook-days-value">—</strong></div><div class="logbook-inline-stat"><small>THIS QUARTER</small><strong id="daysQuarter" class="logbook-days-value">—</strong></div><div class="logbook-inline-stat"><small>FINANCIAL YEAR</small><strong id="daysFY" class="logbook-days-value">—</strong></div></div><span class="pill" id="logbookLastTrade" style="padding:4px 7px;font-size:9px;line-height:1.1;white-space:nowrap;flex:0 0 auto">Last trade: —</span></div>
+  <div class="logbook-filter-row" id="lms-recency-bar" aria-label="Trade recency logbook filters" style="margin-bottom:12px;padding:7px 9px;background:#f4f8fd;border:1px solid #d8e4f0;border-radius:9px;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;gap:5px;align-items:center"><button type="button" class="btn light" data-logbook-filter="all" onclick="setLogbookFilter('all',this)">ALL</button><button type="button" class="btn light" data-logbook-filter="0-9" onclick="setLogbookFilter('0-9',this)">LAST 10</button><button type="button" class="btn light" data-logbook-filter="10-29" onclick="setLogbookFilter('10-29',this)">10-30</button><button type="button" class="btn light" data-logbook-filter="30-59" onclick="setLogbookFilter('30-59',this)">30-60</button><button type="button" class="btn light" data-logbook-filter="60+" onclick="setLogbookFilter('60+',this)">&gt;60</button><button type="button" class="btn light" onclick="clearLogbookFilterState()">CLEAR</button><div class="logbook-inline-stats" aria-label="Client trading statistics"><div class="logbook-inline-stat"><small>COMPANIES HELD</small><strong id="logbookCompanyCount">—</strong></div><div class="logbook-inline-stat"><small>THIS WEEK</small><strong id="daysWeek" class="logbook-days-value">—</strong></div><div class="logbook-inline-stat"><small>THIS MONTH</small><strong id="daysMonth" class="logbook-days-value">—</strong></div><div class="logbook-inline-stat"><small>THIS QUARTER</small><strong id="daysQuarter" class="logbook-days-value">—</strong></div><div class="logbook-inline-stat"><small>FINANCIAL YEAR</small><strong id="daysFY" class="logbook-days-value">—</strong></div></div><span class="pill" id="logbookLastTrade" style="padding:4px 7px;font-size:9px;line-height:1.1;white-space:nowrap;flex:0 0 auto">LT: —</span></div>
   <div class="logbook-summary" style="display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:nowrap;margin-bottom:10px">
     <div style="flex:0 0 auto">
       <div class="title" style="margin:0 0 2px;font-size:15px">Trade Logbook &amp; Client Analytics</div>
@@ -3285,7 +3285,7 @@ window.setLogbookFilter=async function(filter,button){
  function clearLogbookCharts(){
    ['logbookSelectedClient','logbookLastTrade','logbookInvestment','logbookPnl','logbookCompanyCount'].forEach((id,i)=>{
      const e=document.getElementById(id);
-     if(e) e.textContent=['No client selected','Last trade: —','—','—','—'][i];
+     if(e) e.textContent=['No client selected','LT: —','—','—','—'][i];
    });
    ['logbookInvestmentLegend','logbookProfitLegend','logbookLossLegend','logbookIndustryLegend','logbookMarketCapLegend'].forEach(id=>{
      const e=document.getElementById(id);
@@ -3443,7 +3443,7 @@ window.setLogbookFilter=async function(filter,button){
    });
 
    document.getElementById('logbookSelectedClient').textContent='Client: '+clientId;
-   document.getElementById('logbookLastTrade').textContent='Last trade: '+lastDate+(lastDays===null?'':' ('+lastDays+' days ago)');
+   document.getElementById('logbookLastTrade').textContent='LT: '+lastDate+(lastDays===null?'':' ('+lastDays+' days ago)');
    document.getElementById('logbookInvestment').textContent=moneyExact(investment);
    const pnlEl=document.getElementById('logbookPnl');
    pnlEl.textContent=(pnl>=0?'+':'−')+moneyExact(pnl);
@@ -3514,7 +3514,7 @@ window.setLogbookFilter=async function(filter,button){
          const today=new Date();today.setHours(0,0,0,0);
          const diff=!Number.isNaN(dt.getTime())?Math.max(0,Math.floor((today-dt)/86400000)):null;
          const ltEl=document.getElementById('logbookLastTrade');
-         if(ltEl) ltEl.textContent='Last trade: '+data.last_trade_date+(diff!==null?' ('+diff+' days ago)':'');
+         if(ltEl) ltEl.textContent='LT: '+data.last_trade_date+(diff!==null?' ('+diff+' days ago)':'');
        }
        const td=data.trading_days||{};
        [['daysWeek',td.week],['daysMonth',td.month],['daysQuarter',td.quarter],['daysFY',td.financial_year]].forEach(([id,v])=>{
@@ -6156,4 +6156,40 @@ async function deleteClientPortfolioFromQuickBox(){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
+
+
+<style id="compact-logbook-recency-filters-v2">
+/* Compact logbook recency controls into one line. */
+.logbook-filter-duplicate,
+#lms-recency-bar {
+  display:flex !important;
+  flex-wrap:nowrap !important;
+  align-items:center !important;
+  gap:3px !important;
+  white-space:nowrap !important;
+  min-width:0 !important;
+  overflow:hidden !important;
+}
+.logbook-filter-duplicate .logbook-filter-label,
+#lms-recency-bar > span:first-child { display:none !important; }
+.logbook-filter-duplicate > .btn,
+#lms-recency-bar > .btn {
+  flex:0 0 auto !important;
+  min-width:0 !important;
+  min-height:22px !important;
+  padding:3px 6px !important;
+  margin:0 !important;
+  font-size:8px !important;
+  line-height:1 !important;
+  border-radius:4px !important;
+  white-space:nowrap !important;
+}
+#lms-recency-bar #logbookLastTrade {
+  flex:0 0 auto !important;
+  padding:3px 5px !important;
+  font-size:8px !important;
+  white-space:nowrap !important;
+}
+</style>
+
 </body></html>
