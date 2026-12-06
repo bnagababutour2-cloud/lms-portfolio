@@ -1071,6 +1071,34 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
  #mobileAdmin[data-admin-mode="0"] .m-analytics-search{grid-template-columns:1fr auto!important}
 }
 </style>
+<style id="mobile-trade-analytics-symbol-search">
+@media(max-width:700px){
+  #mAnalyticsCard .m-analytics-symbol-search{
+    display:flex;align-items:center;gap:6px;margin:7px 0 10px;
+    padding:5px 7px;background:#fff;border:1px solid #b9cce0;border-radius:9px;
+  }
+  #mAnalyticsCard .m-analytics-symbol-search>span{font-size:21px;color:#0b55b5;font-weight:900;line-height:1}
+  #mAnalyticsCard .m-analytics-symbol-search input{
+    flex:1;min-width:0;width:100%;border:0!important;outline:none!important;
+    box-shadow:none!important;padding:8px 4px!important;font-size:13px!important;
+  }
+  #mAnalyticsCard .m-analytics-symbol-search button{
+    flex:0 0 38px;width:38px;height:36px;border:0;border-radius:7px;
+    background:#0b55b5;color:#fff;font-size:16px;padding:0;
+  }
+  #mAnalyticsCard .m-symbol-client-investments{
+    margin-top:9px;padding:8px;border:1px solid #dce6f0;border-radius:8px;background:#f8fbff;
+  }
+  #mAnalyticsCard .m-symbol-client-investments>b{display:block;color:#062e70;font-size:10px;margin-bottom:5px}
+  #mAnalyticsCard .m-symbol-client-investments>small{display:block;color:#718398;font-size:9px}
+  #mAnalyticsCard .m-symbol-client-row{
+    display:flex;justify-content:space-between;gap:8px;padding:5px 0;
+    border-top:1px solid #e8eef5;font-size:10px;color:#344b64;
+  }
+  #mAnalyticsCard .m-symbol-client-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #mAnalyticsCard .m-symbol-client-row b{color:#052d70;white-space:nowrap}
+}
+</style>
 </head>
 <body>
 <header class="top"><div class="header-overlay"><div class="header-subtitle">ADMIN / SUPERVISOR PORTFOLIO &amp; DAILY CONTROL PANEL</div><div class="header-login">Logged in: {{ supervisor_name }} ({{ supervisor_id }}){% if not can_manage %} · VIEW ONLY{% endif %}</div></div></header>
@@ -1645,12 +1673,18 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         <button type="button" onclick="mLoadAnalytics()">VIEW</button>
         <button type="button" onclick="mClearMobileSearches()">CLEAR</button>
       </div>
+      <div class="m-analytics-symbol-search">
+        <span aria-hidden="true">⌕</span>
+        <input id="mAnalyticsSymbol" type="search" list="mAnalyticsSymbolOptions" placeholder="Search / select symbol (e.g. TCS, INFY)" aria-label="Search or select symbol">
+        <datalist id="mAnalyticsSymbolOptions"></datalist>
+        <button type="button" onclick="mLoadAnalytics()" aria-label="Search symbol" title="Search symbol">🔍</button>
+      </div>
       <div class="m-analytics-kpis">
         <div><small>INVESTMENT</small><b id="mAnaInvestment">—</b></div><div><small>UNREALIZED P/L</small><b id="mAnaPnl">—</b></div><div><small>COMPANIES</small><b id="mAnaCompanies">—</b></div>
       </div>
       <div class="m-analytics-days"><div><small>THIS WEEK</small><b id="mAnaWeek">—</b></div><div><small>THIS MONTH</small><b id="mAnaMonth">—</b></div><div><small>THIS QUARTER</small><b id="mAnaQuarter">—</b></div><div><small>FINANCIAL YEAR</small><b id="mAnaFY">—</b></div></div>
       <div class="m-analytics-charts">
-        <div class="m-ana-chart"><b>Investment by Company</b><div class="m-ana-donut" id="mAnaCompanyDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaCompanyLegend">Select a client.</div></div>
+        <div class="m-ana-chart"><b>Investment by Company</b><div class="m-ana-donut" id="mAnaCompanyDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaCompanyLegend">Select a client.</div><div class="m-symbol-client-investments" id="mSymbolClientInvestments"><b>Client-wise Investment</b><small>Select a symbol to view client-wise investment.</small></div></div>
         <div class="m-ana-chart"><b>Profit by Company</b><div class="m-ana-donut" id="mAnaProfitDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaProfitLegend">Select a client.</div></div>
         <div class="m-ana-chart"><b>Loss by Company</b><div class="m-ana-donut" id="mAnaLossDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaLossLegend">Select a client.</div></div>
         <div class="m-ana-chart"><b>Investment by Industry</b><div class="m-ana-donut" id="mAnaIndustryDonut"><span>—</span></div><div class="m-ana-legend" id="mAnaIndustryLegend">Select a client.</div></div>
@@ -2031,8 +2065,37 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
    mUpdateHideCount();
  };
  window.mGetMobileSymbolTerms=function(){
-   return String(document.getElementById('mSymbolSearch')?.value||'').split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+   const analyticsSymbol=String(document.getElementById('mAnalyticsSymbol')?.value||'').trim();
+   const source=analyticsSymbol || String(document.getElementById('mSymbolSearch')?.value||'');
+   return source.split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+}; 
+window.mRenderSymbolClientInvestments=function(ids,symbolTerms){
+  const box=document.getElementById('mSymbolClientInvestments');if(!box)return;
+  const terms=(symbolTerms||[]).map(x=>String(x||'').trim().toUpperCase()).filter(Boolean);
+  if(!terms.length){box.innerHTML='<b>Client-wise Investment</b><small>Select a symbol to view client-wise investment.</small>';return;}
+  const wanted=new Set((ids||[]).map(x=>String(x||'').trim().toUpperCase()));
+  const source=Array.isArray(window._mRows)?window._mRows:[];
+  const totals=new Map();
+  source.forEach(r=>{
+    const sym=String(r.symbol||'').trim().toUpperCase();
+    const cid=String(r.client||'').trim();
+    if(!cid||!terms.some(t=>sym.includes(t))||(wanted.size&&!wanted.has(cid.toUpperCase())))return;
+    const qty=Number(String(r.qty||0).replace(/,/g,''))||0;
+    const buy=Number(String(r.buy||0).replace(/[₹,\s]/g,''))||0;
+    const item=totals.get(cid)||{investment:0,qty:0,symbols:new Set()};
+    item.investment+=qty*buy;item.qty+=qty;item.symbols.add(sym);totals.set(cid,item);
+  });
+  const list=[...totals.entries()].sort((a,b)=>b[1].investment-a[1].investment);
+  const money=v=>'₹ '+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+  box.innerHTML='<b>Client-wise Investment — '+terms.join(', ')+'</b>'+
+    (list.length?list.map(([cid,v])=>'<div class="m-symbol-client-row"><span>'+cid+' · '+[...v.symbols].join(', ')+'</span><b>'+money(v.investment)+'</b></div>').join(''):'<small>No clients found holding '+terms.join(', ')+'.</small>');
 };
+function mPopulateAnalyticsSymbolOptions(){
+  const dl=document.getElementById('mAnalyticsSymbolOptions');if(!dl)return;
+  const syms=[...new Set((window._mRows||[]).map(r=>String(r.symbol||'').trim().toUpperCase()).filter(Boolean))].sort();
+  dl.innerHTML=syms.map(sym=>'<option value="'+sym.replace(/[&<>"']/g,'')+'"></option>').join('');
+}
+
 window.mResolveMobileAnalyticsClients=function(){
    const search=String(document.getElementById('mClientSearch')?.value||'').split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
    const entered=String(document.getElementById('mAnalyticsClient')?.value||'').split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
@@ -2044,8 +2107,12 @@ window.mResolveMobileAnalyticsClients=function(){
    return unique.length===1?unique:[];
 };
 window.mOpenSelectedAnalytics=function(){
-   const ids=mResolveMobileAnalyticsClients();
-   if(!ids.length){alert('Select a client from the menu or enter a Client ID first.');return;}
+   let ids=mResolveMobileAnalyticsClients();
+   const symbolTerms=mGetMobileSymbolTerms();
+   if(!ids.length&&symbolTerms.length){
+     ids=[...new Set((window._mRows||[]).filter(r=>symbolTerms.some(t=>String(r.symbol||'').toUpperCase().includes(t))).map(r=>String(r.client||'').trim()).filter(Boolean))];
+   }
+   if(!ids.length){alert('Select a client or search/select a symbol first.');return;}
    const input=document.getElementById('mAnalyticsClient');
    if(input)input.value=ids.join(', ');
    const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
@@ -2181,6 +2248,7 @@ window.mOpenSelectedAnalytics=function(){
 
   // 1. Instant local render (0ms) from already-loaded portfolio rows, just like desktop
   const localData=_mBuildLocalClientAnalytics(ids,symbolTerms);
+  if(typeof window.mRenderSymbolClientInvestments==='function')window.mRenderSymbolClientInvestments(ids,symbolTerms);
   if(localData.hasLocalRows){
     _mRenderAnalyticsPayload(localData);
     if(msg)msg.textContent='Live portfolio donuts ready for '+ids.join(', ')+(symbolTerms.length?' | Symbols: '+symbolTerms.join(', '):'')+'.';
@@ -3592,12 +3660,21 @@ window.setLogbookFilter=async function(filter,button){
    donut.style.background='conic-gradient('+stops.join(',')+')';donut.querySelector('span').textContent=money(total);
    legend.innerHTML=clean.map((x,i)=>{const c=kind==='profit'?'#16a05a':(kind==='loss'?'#d62828':colors[i%colors.length]);return '<div class="m-ana-legend-row"><span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+c+';margin-right:4px"></i>'+String(x.name).replace(/[&<>"']/g,'')+'</span><b>'+money(x.value)+'</b></div>';}).join('');
  }
- window.mLoadAnalytics=async function(forceRefresh){
+ const _mClearMobileSearchesOriginal=window.mClearMobileSearches;
+window.mClearMobileSearches=function(){
+  const sym=document.getElementById('mAnalyticsSymbol');if(sym)sym.value='';
+  if(typeof window.mRenderSymbolClientInvestments==='function')window.mRenderSymbolClientInvestments([],[]);
+  if(typeof _mClearMobileSearchesOriginal==='function')return _mClearMobileSearchesOriginal.apply(this,arguments);
+};
+window.mLoadAnalytics=async function(forceRefresh){
   const input=document.getElementById('mAnalyticsClient');
   let ids=[...new Set((input?.value||'').split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean))];
   if(!ids.length&&typeof window.mResolveMobileAnalyticsClients==='function')ids=window.mResolveMobileAnalyticsClients();
-  if(!ids.length){alert('Select a client first.');return;}
   const symbols=typeof window.mGetMobileSymbolTerms==='function'?window.mGetMobileSymbolTerms():[];
+  if(!ids.length&&symbols.length){
+    ids=[...new Set((window._mRows||[]).filter(r=>symbols.some(t=>String(r.symbol||'').toUpperCase().includes(t))).map(r=>String(r.client||'').trim()).filter(Boolean))];
+  }
+  if(!ids.length){alert('Select a client or search/select a symbol first.');return;}
   const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
   if(note)note.textContent=ids.length>1?'Selected clients: '+ids.join(', '):'Client: '+ids[0];
   if(typeof window.mLoadSelectedClientAnalytics==='function')return window.mLoadSelectedClientAnalytics(ids,!!forceRefresh,symbols);
@@ -3619,6 +3696,12 @@ window.setLogbookFilter=async function(filter,button){
   }catch(err){if(msg)msg.textContent=err.message;}
 };
 const mobileInput=document.getElementById('mAnalyticsClient');if(mobileInput)mobileInput.addEventListener('keydown',e=>{if(e.key==='Enter')window.mLoadAnalytics();});
+const mobileSymbolInput=document.getElementById('mAnalyticsSymbol');
+if(mobileSymbolInput){
+  mPopulateAnalyticsSymbolOptions();
+  mobileSymbolInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();window.mLoadAnalytics();}});
+  mobileSymbolInput.addEventListener('change',()=>window.mLoadAnalytics());
+}
 })();
 
 
