@@ -1056,6 +1056,21 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 }
 </style>
 
+<style id="mobile-analytics-search-and-clear-fix">
+@media(max-width:700px){
+ #mobileAdmin .m-control-search .m-clear-search-btn{flex:0 0 auto!important;min-width:47px!important;height:29px!important;padding:4px 7px!important;border:1px solid #e7b7b7!important;border-radius:6px!important;background:#fff0f0!important;color:#a32121!important;font-size:9px!important;font-weight:900!important}
+ #mobileAdmin .m-analytics-search{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;gap:6px!important}
+ #mobileAdmin .m-analytics-search input{grid-column:1/-1;min-width:0;width:100%}
+ #mobileAdmin .m-analytics-search button{min-width:0;padding:8px 7px;font-size:10px}
+}
+</style>
+<style id="mobile-admin-client-menu-role">
+@media(max-width:700px){
+ #mobileAdmin[data-admin-mode="0"] #mAnaClientMenuBtn{display:none!important}
+ #mobileAdmin[data-admin-mode="0"] #mAnalyticsClient{display:none!important}
+ #mobileAdmin[data-admin-mode="0"] .m-analytics-search{grid-template-columns:1fr auto!important}
+}
+</style>
 </head>
 <body>
 <header class="top"><div class="header-overlay"><div class="header-subtitle">ADMIN / SUPERVISOR PORTFOLIO &amp; DAILY CONTROL PANEL</div><div class="header-login">Logged in: {{ supervisor_name }} ({{ supervisor_id }}){% if not can_manage %} · VIEW ONLY{% endif %}</div></div></header>
@@ -1404,7 +1419,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 </div>
 
 <!-- Mobile-only MTM monitoring view. Desktop markup above remains unchanged. -->
-<section class="mobile-admin" id="mobileAdmin">
+<section class="mobile-admin" id="mobileAdmin" data-admin-mode="{{ 1 if can_manage else 0 }}">
   <header class="m-head">
     <div class="m-head-row">
       <button class="m-menu" onclick="mOpenDrawer()" aria-label="Menu">☰</button>
@@ -1593,9 +1608,10 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         <button type="button" data-m-slab="50" class="m-chip-link m-slab-link" onclick="mToggleSlabFilter(event,'50')">50</button>
       </div>
       <div class="m-control-line m-control-search">
-        <input id="mClientSearch" type="search" placeholder="Search client" oninput="mFilter()" autocomplete="off">
+        <input id="mClientSearch" type="search" placeholder="Search client (multiple IDs: comma)" oninput="mFilter()" autocomplete="off">
         <button type="button" class="m-search-icon" aria-label="Search client" onclick="mFilter()">⌕</button>
-        <input id="mSymbolSearch" type="search" placeholder="Search symbol" oninput="mFilter()" autocomplete="off">
+        <input id="mSymbolSearch" type="search" placeholder="Search symbol (multiple: comma)" oninput="mFilter()" autocomplete="off">
+        <button type="button" id="mClearPortfolioSearch" class="m-clear-search-btn" onclick="mClearMobileSearches()" aria-label="Clear client and symbol searches">CLEAR</button>
         <span class="m-count-chip">ROWS <b id="mTotalRows">0</b></span>
         <span class="m-count-chip">HIDDEN <b id="mTopHiddenCount">0</b></span>
         <button type="button" onclick="mOpenSelectedAnalytics()">TRADE ANALYTICAL</button>
@@ -1623,7 +1639,12 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     </div>
     <section class="m-analytics-card" id="mAnalyticsCard">
       <div class="m-analytics-heading"><div><b>CLIENT PORTFOLIO ANALYTICS</b><small>Search a client to view live portfolio charts</small></div><button type="button" onclick="mLoadAnalytics(true)">REFRESH</button></div>
-      <div class="m-analytics-search"><input id="mAnalyticsClient" placeholder="Enter Client ID"><button type="button" onclick="mLoadAnalytics()">VIEW</button></div>
+      <div class="m-analytics-search">
+        <input id="mAnalyticsClient" placeholder="Client ID (one or multiple, comma separated)">
+        <button type="button" id="mAnaClientMenuBtn" onclick="mOpenAnalyticsClientMenu()">SELECT CLIENT</button>
+        <button type="button" onclick="mLoadAnalytics()">VIEW</button>
+        <button type="button" onclick="mClearMobileSearches()">CLEAR</button>
+      </div>
       <div class="m-analytics-kpis">
         <div><small>INVESTMENT</small><b id="mAnaInvestment">—</b></div><div><small>UNREALIZED P/L</small><b id="mAnaPnl">—</b></div><div><small>COMPANIES</small><b id="mAnaCompanies">—</b></div>
       </div>
@@ -1668,7 +1689,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     <div class="m-multiclients-card">
       <h3>Select Clients</h3>
       <input id="mMultiClientSearch" class="m-multiclients-search" placeholder="Search Client ID" oninput="mFilterMultiClients()">
-      <div class="m-multiclients-actions"><button type="button" onclick="mSelectAllMultiClients()">SELECT ALL</button><button type="button" onclick="mClearMultiClients()">CLEAR</button></div>
+      <div class="m-multiclients-actions"><button type="button" onclick="mSelectAllMultiClients()">SELECT ALL</button><button type="button" onclick="mClearMultiClientSearch()">CLEAR SEARCH</button><button type="button" onclick="mClearMultiClients()">CLEAR SELECTED</button></div>
       <div class="m-multiclients-count" id="mMultiClientCount">0 selected</div>
       <div class="m-multiclients-list" id="mMultiClientList">
         {% for c in clients %}<label class="m-multiclient-row" data-m-client="{{ c.client_id|lower }}"><input type="checkbox" class="m-multiclient-check" value="{{ c.client_id }}" onchange="mUpdateMultiClientCount()"><span>{{ c.client_id }}</span></label>{% endfor %}
@@ -1834,8 +1855,11 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
    mRender();
  };
  window.mRender=function(){
-   const q=(document.getElementById('mClientSearch').value||'').trim().toUpperCase();
-   const sq=(document.getElementById('mSymbolSearch').value||'').trim().toUpperCase();
+   const splitTerms=v=>String(v||'').split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+   const qTerms=splitTerms(document.getElementById('mClientSearch')?.value);
+   const symbolTerms=splitTerms(document.getElementById('mSymbolSearch')?.value);
+   const q=qTerms.join(',');
+   const sq=symbolTerms.join(',');
    const drawerQ=(document.getElementById('mDrawerSearch')?.value||'').trim().toUpperCase();
    const hiddenQ=(document.getElementById('mHiddenSearchInput')?.value||'').trim().toUpperCase();
    const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');
@@ -1858,7 +1882,9 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
      const hiddenSearchMatch=!hiddenQ||x.client.includes(hiddenQ)||x.symbol.includes(hiddenQ);
      const prefixOk=mMatchesPrefix(x.client, mActivePrefix);
      const slabOk=mMatchesSlab(clientInvTotals[x.client]||0, mActiveSlab);
-     return modeOk&&multiOk&&drawerMatch&&hiddenSearchMatch&&prefixOk&&slabOk&&(!q||x.client.includes(q))&&(!sq||x.symbol.includes(sq));
+     const clientSearchMatch=!qTerms.length||qTerms.some(term=>x.client.includes(term));
+     const symbolSearchMatch=!symbolTerms.length||symbolTerms.some(term=>x.symbol.includes(term));
+     return modeOk&&multiOk&&drawerMatch&&hiddenSearchMatch&&prefixOk&&slabOk&&clientSearchMatch&&symbolSearchMatch;
    };
    rows.slice().sort((a,b)=>b.mtm-a.mtm).filter(x=>rowMatches(x,true)).slice(0,100).forEach(x=>{
      const d=document.createElement('div');d.className='m-row';d.dataset.idx=x.i;
@@ -1876,6 +1902,16 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
    document.getElementById('mDown').textContent=(totalChange>=0?'+':'')+totalChange.toFixed(2)+'%';
  };
  window.mFilter=mRender;
+ window.mClearMobileSearches=function(){
+   ['mClientSearch','mSymbolSearch','mAnalyticsClient','mMultiClientSearch'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+   localStorage.removeItem('lm_mobile_multi_clients');
+   mRender();
+   const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
+   if(note)note.textContent='Search a client and/or symbol to view matching portfolio charts';
+   const msg=document.getElementById('mAnaMessage');
+   if(msg)msg.textContent='Search cleared. Choose a client and/or symbol to load analytics.';
+   _mAnalyticsSeq++;
+ };
  window.mToggleRow=function(idx,btn){let selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');if(selected.includes(idx)){selected=selected.filter(i=>i!==idx)}else{selected.push(idx)}localStorage.setItem('lm_mobile_selected_rows',JSON.stringify(selected));mRender();};
  window.mSelect10=function(){let selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');rows.slice().sort((a,b)=>b.mtm-a.mtm).filter(x=>!hidden.includes(x.i)).slice(0,10).forEach(x=>{if(!selected.includes(x.i))selected.push(x.i)});localStorage.setItem('lm_mobile_selected_rows',JSON.stringify(selected));mRender();};
  window.mHideSelected=function(){const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');const merged=[...new Set(hidden.concat(selected))];localStorage.setItem('lm_mobile_hidden_rows',JSON.stringify(merged));localStorage.setItem('lm_mobile_selected_rows','[]');localStorage.setItem('lm_mobile_view_mode','all');mRender();mCloseDrawer();};
@@ -1906,20 +1942,52 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
  window.mModifyDetail=function(i){const x=window._mRows&&window._mRows[i];const tr=x&&x.r;if(!tr){alert('Portfolio record not found.');return}const btn=tr.querySelector('.action .modify');if(!btn){alert('Modify access is not available for this account.');return}openEdit(btn)};
  window.mDeleteDetail=function(i){const x=window._mRows&&window._mRows[i];const tr=x&&x.r;if(!tr){alert('Portfolio record not found.');return}const btn=tr.querySelector('.action .delete');if(!btn){alert('Delete access is not available for this account.');return}deleteHolding(btn)};
  window.mCloseDetail=()=>document.getElementById('mDetail').classList.remove('show');
- window.mOpenMultiClients=function(){
+ let mMultiClientPurpose='portfolio';
+window.mOpenMultiClients=function(){
+  mMultiClientPurpose='portfolio';
   mCloseDrawer(); mCloseDetail(); mClosePassword();
+  document.querySelector('.m-multiclients-head span').textContent='Select Portfolio Clients';
+  document.querySelector('.m-multiclients-apply').textContent='SHOW CHOSEN CLIENTS';
   const saved=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(String);
   document.querySelectorAll('.m-multiclient-check').forEach(c=>c.checked=saved.includes(String(c.value)));
   document.getElementById('mMultiClientSearch').value='';
   mFilterMultiClients(); mUpdateMultiClientCount();
   document.getElementById('mMultiClientsPanel').classList.add('show');
 };
+window.mOpenAnalyticsClientMenu=function(){
+  mMultiClientPurpose='analytics';
+  const input=document.getElementById('mAnalyticsClient');
+  const saved=(input?.value||'').split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+  document.querySelector('.m-multiclients-head span').textContent='Select Analytics Clients';
+  document.querySelector('.m-multiclients-apply').textContent='SHOW ANALYTICS';
+  document.querySelectorAll('.m-multiclient-check').forEach(c=>c.checked=saved.includes(String(c.value).trim().toUpperCase()));
+  const search=document.getElementById('mMultiClientSearch');if(search)search.value='';
+  mFilterMultiClients();mUpdateMultiClientCount();
+  document.getElementById('mMultiClientsPanel').classList.add('show');
+};
 window.mCloseMultiClients=function(){document.getElementById('mMultiClientsPanel').classList.remove('show')};
 window.mFilterMultiClients=function(){const q=(document.getElementById('mMultiClientSearch').value||'').trim().toLowerCase();document.querySelectorAll('.m-multiclient-row').forEach(r=>{r.style.display=!q||(r.dataset.mClient||'').includes(q)?'flex':'none'})};
+window.mClearMultiClientSearch=function(){const el=document.getElementById('mMultiClientSearch');if(el)el.value='';mFilterMultiClients();};
 window.mUpdateMultiClientCount=function(){const n=document.querySelectorAll('.m-multiclient-check:checked').length;const el=document.getElementById('mMultiClientCount');if(el)el.textContent=n+' selected'};
 window.mSelectAllMultiClients=function(){document.querySelectorAll('.m-multiclient-row').forEach(r=>{if(r.style.display!=='none')r.querySelector('.m-multiclient-check').checked=true});mUpdateMultiClientCount()};
 window.mClearMultiClients=function(){document.querySelectorAll('.m-multiclient-check').forEach(c=>c.checked=false);mUpdateMultiClientCount()};
-window.mApplyMultiClients=function(){const ids=[...document.querySelectorAll('.m-multiclient-check:checked')].map(c=>c.value);localStorage.setItem('lm_mobile_multi_clients',JSON.stringify(ids));mCloseMultiClients();mRender()};
+window.mApplyMultiClients=function(){
+ const ids=[...document.querySelectorAll('.m-multiclient-check:checked')].map(c=>c.value);
+ mCloseMultiClients();
+ if(mMultiClientPurpose==='analytics'){
+   if(!ids.length){alert('Select at least one client for analytics.');return;}
+   const input=document.getElementById('mAnalyticsClient');if(input)input.value=ids.join(', ');
+   const main=document.getElementById('mClientSearch');if(main)main.value=ids.join(', ');
+   localStorage.removeItem('lm_mobile_multi_clients');
+   mRender();
+   const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
+   if(note)note.textContent='Selected clients: '+ids.join(', ');
+   mLoadSelectedClientAnalytics(ids,false,mGetMobileSymbolTerms());
+   return;
+ }
+ localStorage.setItem('lm_mobile_multi_clients',JSON.stringify(ids));
+ mRender();
+};
 window.mDownloadSelectedPortfolio=function(){const ids=JSON.parse(localStorage.getItem('lm_mobile_multi_clients')||'[]').map(v=>String(v).toUpperCase());if(!ids.length){alert('Select at least one client in Multi Clients first.');return}const wanted=new Set(ids);const data=rows.filter(x=>wanted.has(x.client));if(!data.length){alert('No portfolio records found for the selected clients.');return}const head=['Client ID','Symbol','Product','Exchange','MTM','LTP','Qty','Buy Price','Change','Trade Date'];const lines=[head.map(csvEscape).join(',')];data.forEach(x=>lines.push([x.client,x.symbol,x.product,x.exchange,x.mtm,x.ltp,x.qty,x.buy,Number(x.ltp)-Number(x.buy),x.date].map(csvEscape).join(',')));downloadText(lines.join('\n'),'lms_selected_clients_portfolio.csv')};
 window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');window.mCloseDrawer=()=>document.getElementById('mDrawer').classList.remove('show');
  const mFeaturePlaceholders={};
@@ -1962,15 +2030,28 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
    chips.forEach(el=>el.style.display=hide?'none':'inline-block');
    mUpdateHideCount();
  };
- window.mOpenSelectedAnalytics=function(){
-   const ids=mSelectedClientIds();
-   if(!ids.length){alert('Select at least one portfolio row first.');return;}
+ window.mGetMobileSymbolTerms=function(){
+   return String(document.getElementById('mSymbolSearch')?.value||'').split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+};
+window.mResolveMobileAnalyticsClients=function(){
+   const search=String(document.getElementById('mClientSearch')?.value||'').split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+   const entered=String(document.getElementById('mAnalyticsClient')?.value||'').split(/[,;\\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+   const wanted=search.length?search:entered;
+   if(wanted.length)return [...new Set(rows.filter(x=>wanted.some(t=>x.client.includes(t))).map(x=>x.client))];
+   const selected=mSelectedClientIds();
+   if(selected.length)return selected;
+   const unique=[...new Set(rows.map(x=>x.client))];
+   return unique.length===1?unique:[];
+};
+window.mOpenSelectedAnalytics=function(){
+   const ids=mResolveMobileAnalyticsClients();
+   if(!ids.length){alert('Select a client from the menu or enter a Client ID first.');return;}
    const input=document.getElementById('mAnalyticsClient');
-   if(input) input.value=ids.join(', ');
+   if(input)input.value=ids.join(', ');
    const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
-   if(note) note.textContent='Selected clients: '+ids.join(', ');
+   if(note)note.textContent='Client(s): '+ids.join(', ')+(mGetMobileSymbolTerms().length?' | Symbol(s): '+mGetMobileSymbolTerms().join(', '):'');
    mOpenFeature('mAnalyticsCard','Trade Analytical');
-   mLoadSelectedClientAnalytics(ids);
+   mLoadSelectedClientAnalytics(ids,false,mGetMobileSymbolTerms());
  };
  window.mDrawSelectedDonut=function(donutId,legendId,items,kind){
    const colors=['#0b55b5','#16a05a','#e0a400','#8b5cf6','#e05d44','#0891b2','#64748b','#db2777'];
@@ -2009,11 +2090,13 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
  };
  const _mAnalyticsCache=new Map();
  let _mAnalyticsSeq=0;
- function _mBuildLocalClientAnalytics(ids){
+ function _mBuildLocalClientAnalytics(ids,symbolTerms){
    const wanted=new Set(ids.map(x=>String(x||'').trim().toUpperCase()).filter(Boolean));
+   const symbols=(symbolTerms||[]).map(x=>String(x||'').trim().toUpperCase()).filter(Boolean);
    const domRows=[...document.querySelectorAll('#portfolioTable tbody tr')].filter(r=>{
      const cid=String(r.dataset.client||r.cells[1]?.textContent||'').trim().toUpperCase();
-     return wanted.has(cid);
+     const sym=String(r.dataset.symbol||r.cells[2]?.textContent||'').trim().toUpperCase();
+     return wanted.has(cid)&&(!symbols.length||symbols.some(term=>sym.includes(term)));
    });
    const companiesMap=new Map(),industriesMap=new Map(),capsMap=new Map();
    const uniqueDates=new Set();
@@ -2089,19 +2172,30 @@ window.mOpenDrawer=()=>document.getElementById('mDrawer').classList.add('show');
    mDrawSelectedDonut('mAnaIndustryDonut','mAnaIndustryLegend',industries,'investment');
    mDrawSelectedDonut('mAnaCapDonut','mAnaCapLegend',caps,'investment');
  }
- window.mLoadSelectedClientAnalytics=async function(ids,forceRefresh){
+ window.mLoadSelectedClientAnalytics=async function(ids,forceRefresh,symbolTerms){
   ids=[...new Set((ids||[]).map(x=>String(x||'').trim()).filter(Boolean))];
+  symbolTerms=(symbolTerms||[]).map(x=>String(x||'').trim().toUpperCase()).filter(Boolean);
   const msg=document.getElementById('mAnaMessage');
   if(!ids.length){if(msg)msg.textContent='Select portfolio rows or enter a Client ID.';return;}
   const seq=++_mAnalyticsSeq;
 
   // 1. Instant local render (0ms) from already-loaded portfolio rows, just like desktop
-  const localData=_mBuildLocalClientAnalytics(ids);
+  const localData=_mBuildLocalClientAnalytics(ids,symbolTerms);
   if(localData.hasLocalRows){
     _mRenderAnalyticsPayload(localData);
-    if(msg)msg.textContent='Live portfolio donuts ready for '+ids.join(', ')+' (syncing sector & trading days…)';
+    if(msg)msg.textContent='Live portfolio donuts ready for '+ids.join(', ')+(symbolTerms.length?' | Symbols: '+symbolTerms.join(', '):'')+'.';
+    if(symbolTerms.length){
+      const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
+      if(note)note.textContent='Client(s): '+ids.join(', ')+' | Symbol(s): '+symbolTerms.join(', ');
+      return;
+    }
   }else{
-    const reset=(id,legend)=>{const d=document.getElementById(id),l=document.getElementById(legend);if(d){d.style.background='#e8eef5';const sp=d.querySelector('span');if(sp)sp.textContent='…';}if(l)l.textContent='Loading…';};
+    const reset=(id,legend)=>{const d=document.getElementById(id),l=document.getElementById(legend);if(d){d.style.background='#e8eef5';const sp=d.querySelector('span');if(sp)sp.textContent='No data';}if(l)l.textContent='No matching portfolio rows.';};
+    if(symbolTerms.length){
+      [['mAnaCompanyDonut','mAnaCompanyLegend'],['mAnaProfitDonut','mAnaProfitLegend'],['mAnaLossDonut','mAnaLossLegend'],['mAnaIndustryDonut','mAnaIndustryLegend'],['mAnaCapDonut','mAnaCapLegend']].forEach(x=>reset(x[0],x[1]));
+      if(msg)msg.textContent='No holdings found for '+ids.join(', ')+' with symbol(s): '+symbolTerms.join(', ');
+      return;
+    }
     [['mAnaCompanyDonut','mAnaCompanyLegend'],['mAnaProfitDonut','mAnaProfitLegend'],['mAnaLossDonut','mAnaLossLegend'],['mAnaIndustryDonut','mAnaIndustryLegend'],['mAnaCapDonut','mAnaCapLegend']].forEach(x=>reset(x[0],x[1]));
     if(msg)msg.textContent='Loading analytics for '+ids.length+' client(s)…';
   }
@@ -3497,11 +3591,13 @@ window.setLogbookFilter=async function(filter,button){
  }
  window.mLoadAnalytics=async function(forceRefresh){
   const input=document.getElementById('mAnalyticsClient');
-  const ids=[...new Set((input?.value||'').split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean))];
-  if(!ids.length){alert('Enter a Client ID first.');return;}
+  let ids=[...new Set((input?.value||'').split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean))];
+  if(!ids.length&&typeof window.mResolveMobileAnalyticsClients==='function')ids=window.mResolveMobileAnalyticsClients();
+  if(!ids.length){alert('Select a client first.');return;}
+  const symbols=typeof window.mGetMobileSymbolTerms==='function'?window.mGetMobileSymbolTerms():[];
   const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
   if(note)note.textContent=ids.length>1?'Selected clients: '+ids.join(', '):'Client: '+ids[0];
-  if(typeof window.mLoadSelectedClientAnalytics==='function')return window.mLoadSelectedClientAnalytics(ids,!!forceRefresh);
+  if(typeof window.mLoadSelectedClientAnalytics==='function')return window.mLoadSelectedClientAnalytics(ids,!!forceRefresh,symbols);
   if(ids.length>1){const msg=document.getElementById('mAnaMessage');if(msg)msg.textContent='Multi-client analytics is not available. Please refresh the page.';return;}
   const msg=document.getElementById('mAnaMessage');if(msg)msg.textContent='Loading '+ids[0]+'…';
   try{
@@ -3523,6 +3619,40 @@ const mobileInput=document.getElementById('mAnalyticsClient');if(mobileInput)mob
 })();
 
 
+
+// Mobile-only auto-sync: client and symbol searches feed the graphical analytics.
+(function(){
+ const isMobile=()=>window.matchMedia&&window.matchMedia('(max-width:700px)').matches;
+ const root=document.getElementById('mobileAdmin');
+ const canPickClients=root?.dataset.adminMode==='1';
+ const menuBtn=document.getElementById('mAnaClientMenuBtn');
+ if(menuBtn)menuBtn.hidden=!canPickClients;
+ const uniqueClients=[...new Set((window._mRows||[]).map(x=>String(x.client||'').trim()).filter(Boolean))];
+ if(!canPickClients&&uniqueClients.length===1){
+   const ana=document.getElementById('mAnalyticsClient');if(ana)ana.value=uniqueClients[0];
+   const cs=document.getElementById('mClientSearch');if(cs&&!cs.value)cs.value=uniqueClients[0];
+ }
+ let timer=null;
+ function sync(){
+   if(!isMobile())return;
+   const ids=window.mResolveMobileAnalyticsClients?window.mResolveMobileAnalyticsClients():[];
+   const symbols=window.mGetMobileSymbolTerms?window.mGetMobileSymbolTerms():[];
+   if(!ids.length){
+     if(symbols.length){const msg=document.getElementById('mAnaMessage');if(msg)msg.textContent='Choose a client to view selected symbol(s): '+symbols.join(', ');}
+     return;
+   }
+   const input=document.getElementById('mAnalyticsClient');if(input)input.value=ids.join(', ');
+   const note=document.querySelector('#mAnalyticsCard .m-analytics-heading small');
+   if(note)note.textContent='Client(s): '+ids.join(', ')+(symbols.length?' | Symbol(s): '+symbols.join(', '):'');
+   if(typeof window.mLoadSelectedClientAnalytics==='function')window.mLoadSelectedClientAnalytics(ids,false,symbols);
+ }
+ ['mClientSearch','mSymbolSearch'].forEach(id=>{
+   const el=document.getElementById(id);
+   if(el)el.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(sync,180);});
+ });
+ document.getElementById('mAnalyticsClient')?.addEventListener('change',()=>{clearTimeout(timer);timer=setTimeout(sync,0);});
+ window.addEventListener('load',()=>{if(!canPickClients&&uniqueClients.length===1)sync();});
+})();
 
 // ===== TRADE LOGS HISTORY RIGHT-SIDE SPLIT DRAWER =====
 (function(){
