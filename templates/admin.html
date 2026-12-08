@@ -2124,7 +2124,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
  window.mHideRemove=function(){localStorage.setItem('lm_mobile_hidden_rows','[]');localStorage.setItem('lm_mobile_view_mode','all');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
  window.mClearSelection=function(){localStorage.setItem('lm_mobile_selected_rows','[]');mRender();mCloseDrawer();};
  window.mShowFocused=function(){localStorage.setItem('lm_mobile_view_mode','focus');mRender();mCloseDrawer();};
- window.mShowHidden=function(){localStorage.setItem('lm_mobile_view_mode','hidden');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
+ window.mShowHidden=function(){mActivePrefix='';mActiveSlab='';localStorage.setItem('lm_mobile_view_mode','hidden');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
  window.mApplyDrawerSearch=function(){mRender();};
  // Pressing Enter in the mobile Client ID / Symbol search opens the first matching portfolio detail.
  window.mOpenFirstDrawerSearchMatch=function(){
@@ -2754,13 +2754,21 @@ function rowLiveId(r){
   return String(r.dataset.id||r.dataset.portfolioId||'').trim();
 }
 
+function isRowHiddenInLiveView(r){
+  const id=rowLiveId(r);
+  return (id && hiddenLiveIds.has(id)) || r.dataset.hidden==='1';
+}
+
 function liveViewAllows(r){
   const id=rowLiveId(r);
   if(liveViewMode==='focus'){
     return window.__focusLiveIds ? window.__focusLiveIds.has(id) : false;
   }
-  if(liveViewMode==='hide' || liveViewMode==='visible'){
-    return !hiddenLiveIds.has(id);
+  if(liveViewMode==='hide'){
+    return isRowHiddenInLiveView(r);
+  }
+  if(liveViewMode==='visible'){
+    return !isRowHiddenInLiveView(r);
   }
   return true;
 }
@@ -2822,7 +2830,7 @@ async function hideSelectedFromLive(){
     }
     ids.forEach(id=>hiddenLiveIds.add(id));
     rows.forEach(r=>r.dataset.hidden='1');
-    liveViewMode='hide';
+    liveViewMode='visible';
     window.__focusLiveIds=null;
     saveLiveView();
     clearRowSelection();
@@ -3030,10 +3038,16 @@ window.__applyAdminLiveView=applyLiveView;
 
 const _origSetLiveViewAll=setLiveViewAll;
 setLiveViewAll=function(){
+  primeFilterActive=false;
   adminStatusFilter=null;
   adminStarFilter=null;
   adminExcludeHiddenFilter=false;
   adminShowHiddenOnlyFilter=false;
+  const primeBtn=$('primeClientsBtn');
+  if(primeBtn){
+    primeBtn.style.boxShadow='';
+    primeBtn.textContent='PRIME';
+  }
   updateAdminQuickFilterButtons();
   _origSetLiveViewAll();
 };
@@ -3060,7 +3074,7 @@ filterPortfolio=function(){
     const primeOk=!primeFilterActive || client.startsWith('12') || client.startsWith('10');
     const statusOk=!adminStatusFilter || getEffectiveClientStatus(client)===adminStatusFilter;
     const starOk=!adminStarFilter || (adminStarFilter==='01' ? client.startsWith('1301') : adminStarFilter==='03' ? client.startsWith('1303') : adminStarFilter==='04' ? client.startsWith('1304') : adminStarFilter==='23' ? (client.startsWith('1312') || client.startsWith('1313')) : client.startsWith(adminStarFilter));
-    const rowIsHidden=hiddenLiveIds.has(rowLiveId(r));
+    const rowIsHidden=isRowHiddenInLiveView(r);
     const hiddenOnlyOk=adminShowHiddenOnlyFilter ? rowIsHidden : (!adminExcludeHiddenFilter || !rowIsHidden);
     const clientOk=selected.length ? selected.includes(client) : (!c || client.includes(c));
     const ok=liveViewAllows(r) && hiddenOnlyOk && primeOk && statusOk && starOk && clientOk &&
