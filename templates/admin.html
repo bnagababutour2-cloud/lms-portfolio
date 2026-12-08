@@ -1343,7 +1343,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 {% for h in holdings %}
 <tr data-id="{{ h.get('id','') }}" data-portfolio-id="{{ h.get('portfolio_id','') }}"
     data-client="{{ h.client_id|lower }}" data-symbol="{{ h.symbol|lower }}"
-    data-product="{{ h.product|lower }}" data-exchange="{{ h.exchange|lower }}" data-industry="{{ (h.get('industry') or h.get('sector') or h.get('industry_name') or 'Unclassified')|e }}" data-market-cap="{{ (h.get('market_cap') or h.get('cap_category') or 'Unclassified')|e }}">
+    data-product="{{ h.product|lower }}" data-exchange="{{ h.exchange|lower }}" data-hidden="{{ '1' if (h.get('hide') or '')|string|upper in ['HIDDEN','YES','TRUE','1'] else '0' }}" data-industry="{{ (h.get('industry') or h.get('sector') or h.get('industry_name') or 'Unclassified')|e }}" data-market-cap="{{ (h.get('market_cap') or h.get('cap_category') or 'Unclassified')|e }}">
 <td><input class="row-check check" type="checkbox" onchange="updateRowCount()"></td>
 <td>{{ h.client_id }}</td><td class="portfolio-symbol-link" data-symbol="{{ h.symbol }}">{{ h.symbol }}</td><td><b>{{ h.product }}</b></td><td>{{ h.exchange }}</td>
 <td class="{{ 'profit' if h.mtm >= 0 else 'loss' }}" data-mtm="{{ h.mtm }}">{{ '%.2f'|format(h.mtm) }}</td>
@@ -2729,6 +2729,10 @@ function loadLiveView(){
     const saved=JSON.parse(localStorage.getItem(LIVE_VIEW_KEY)||'{}');
     liveViewMode=saved.mode||'all';
     hiddenLiveIds=new Set((saved.hiddenIds||[]).map(String));
+    // Supabase is authoritative: merge persisted hide flags into the local view.
+    document.querySelectorAll('#portfolioTable tbody tr[data-hidden="1"]').forEach(r=>{
+      const id=rowLiveId(r); if(id) hiddenLiveIds.add(id);
+    });
     window.__focusLiveIds=new Set((saved.focusIds||[]).map(String));
   }catch(e){
     liveViewMode='all';
@@ -2801,37 +2805,50 @@ function setLiveViewAll(){
   applyLiveView();
 }
 
-function hideSelectedFromLive(){
+async function hideSelectedFromLive(){
   const rows=[...document.querySelectorAll('.row-check:checked')].map(x=>x.closest('tr')).filter(Boolean);
-  if(!rows.length){alert('Select the long-term rows you want to hide from the live view.');return;}
-  rows.forEach(r=>{
-    const id=rowLiveId(r);
-    if(id) hiddenLiveIds.add(id);
-  });
-  liveViewMode='hide';
-  window.__focusLiveIds=null;
-  saveLiveView();
-  clearRowSelection();
-  applyLiveView();
+  if(!rows.length){alert('Select the portfolio rows you want to hide.');return;}
+  const ids=[...new Set(rows.map(rowLiveId).filter(Boolean))];
+  if(!ids.length){alert('Selected rows do not contain valid Portfolio IDs.');return;}
+  try{
+    const res=await fetch('/api/holdings/hide-selected',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,hidden:true})});
+    const data=await res.json();
+    if(!res.ok || !data.success){
+      const detail=(data.failed||[]).map(x=>x.id+': '+x.error).join('\n');
+      alert((data.message||data.error||'Hide update failed.')+(detail?'\n'+detail:''));
+      return;
+    }
+    ids.forEach(id=>hiddenLiveIds.add(id));
+    rows.forEach(r=>r.dataset.hidden='1');
+    liveViewMode='hide';
+    window.__focusLiveIds=null;
+    saveLiveView();
+    clearRowSelection();
+    applyLiveView();
+  }catch(err){alert('Could not save Hide status: '+err.message);}
 }
 
-function unhideSelectedFromLive(){
+async function unhideSelectedFromLive(){
   const rows=[...document.querySelectorAll('.row-check:checked')].map(x=>x.closest('tr')).filter(Boolean);
   if(!rows.length){alert('Select the hidden rows you want to make visible, then click HIDE REMOVE.');return;}
-  let removed=0;
-  rows.forEach(r=>{
-    const id=rowLiveId(r);
-    if(id && hiddenLiveIds.has(id)){
-      hiddenLiveIds.delete(id);
-      removed++;
+  const ids=[...new Set(rows.map(rowLiveId).filter(id=>id && hiddenLiveIds.has(id)))];
+  if(!ids.length){alert('The selected rows are not in the hidden list.');return;}
+  try{
+    const res=await fetch('/api/holdings/hide-selected',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,hidden:false})});
+    const data=await res.json();
+    if(!res.ok || !data.success){
+      const detail=(data.failed||[]).map(x=>x.id+': '+x.error).join('\n');
+      alert((data.message||data.error||'Hide removal failed.')+(detail?'\n'+detail:''));
+      return;
     }
-  });
-  if(!removed){alert('The selected rows are not in the hidden list.');return;}
-  liveViewMode='visible';
-  window.__focusLiveIds=null;
-  saveLiveView();
-  clearRowSelection();
-  applyLiveView();
+    ids.forEach(id=>hiddenLiveIds.delete(id));
+    rows.forEach(r=>{if(ids.includes(rowLiveId(r)))r.dataset.hidden='0';});
+    liveViewMode='visible';
+    window.__focusLiveIds=null;
+    saveLiveView();
+    clearRowSelection();
+    applyLiveView();
+  }catch(err){alert('Could not remove Hide status: '+err.message);}
 }
 
 function focusSelectedLive(){
