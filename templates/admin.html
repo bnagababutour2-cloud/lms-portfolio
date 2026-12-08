@@ -1326,7 +1326,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 <button class="btn light" onclick="clearRowSelection()">CLEAR</button>
 <button class="btn green" onclick="downloadSelectedRows()">DOWNLOAD SELECTED</button>
 {% if can_manage %}<button class="btn red" onclick="deleteSelectedRows()">DELETE SELECTED</button>{% endif %}
-<span class="pill" id="rowCount">0 selected</span></span></span></span><div class="logbook-filter-row logbook-filter-duplicate" aria-label="Trade recency quick filters"><button type="button" class="btn light" data-logbook-filter="all" onclick="setLogbookFilter('all',this)">ALL</button><button type="button" class="btn light" data-logbook-filter="0-9" onclick="setLogbookFilter('0-9',this)">LAST 10</button><button type="button" class="btn light" data-logbook-filter="10-29" onclick="setLogbookFilter('10-29',this)">10-30</button><button type="button" class="btn light" data-logbook-filter="30-59" onclick="setLogbookFilter('30-59',this)">30-60</button><button type="button" class="btn light" data-logbook-filter="60+" onclick="setLogbookFilter('60+',this)">&gt;60</button><button type="button" class="btn light" onclick="clearLogbookFilterState()">CLEAR</button></div></div>
+<span class="pill" id="rowCount">0 selected</span><span class="sel-summary-btns" id="selRowSummaryBtns" aria-label="Selected rows breakdown"><button type="button" class="btn light sel-sum-btn" id="selTotalRowsBtn" onclick="filterSelectedByMode('total', this)" title="Existing selected total portfolio rows">TOTAL ROWS: 0</button><button type="button" class="btn light sel-sum-btn" id="selActiveRowsBtn" onclick="filterSelectedByMode('active', this)" title="Selected portfolio rows excluding hidden rows">ACTIVE: 0</button><button type="button" class="btn light sel-sum-btn" id="selHideRowsBtn" onclick="filterSelectedByMode('hide', this)" title="Selected portfolio rows that are hidden">HIDE: 0</button></span></span></span></span><div class="logbook-filter-row logbook-filter-duplicate" aria-label="Trade recency quick filters"><button type="button" class="btn light" data-logbook-filter="all" onclick="setLogbookFilter('all',this)">ALL</button><button type="button" class="btn light" data-logbook-filter="0-9" onclick="setLogbookFilter('0-9',this)">LAST 10</button><button type="button" class="btn light" data-logbook-filter="10-29" onclick="setLogbookFilter('10-29',this)">10-30</button><button type="button" class="btn light" data-logbook-filter="30-59" onclick="setLogbookFilter('30-59',this)">30-60</button><button type="button" class="btn light" data-logbook-filter="60+" onclick="setLogbookFilter('60+',this)">&gt;60</button><button type="button" class="btn light" onclick="clearLogbookFilterState()">CLEAR</button></div></div>
 <div class="table-wrap"><table id="portfolioTable"><thead><tr>
 <th><input class="check" type="checkbox" onchange="toggleAllRows(this)"></th>
 <th>Client <span class="sortbtn"><button onclick="sortTable(1,true)">▲</button><button onclick="sortTable(1,false)">▼</button></span></th>
@@ -6531,6 +6531,152 @@ async function deleteClientPortfolioFromQuickBox(){
   window.addEventListener('DOMContentLoaded', function(){
     if(lastCtaPayload) window.mRenderClientTradeAnalyticalTable(lastCtaPayload);
   });
+})();
+</script>
+
+
+<style id="selected-rows-3-summary-buttons-style">
+.portfolio-quick-filters .portfolio-selection-actions{
+  gap:3px !important;
+}
+.portfolio-quick-filters .portfolio-selection-actions > .btn,
+.portfolio-quick-filters .portfolio-selection-actions > .pill{
+  font-size:9px !important;
+  padding:4px 6px !important;
+  min-height:26px !important;
+}
+.portfolio-quick-filters .sel-summary-btns{
+  display:inline-flex !important;
+  align-items:center !important;
+  flex-wrap:nowrap !important;
+  gap:3px !important;
+  margin-left:2px !important;
+  white-space:nowrap !important;
+}
+.portfolio-quick-filters .sel-sum-btn{
+  flex:0 0 auto !important;
+  white-space:nowrap !important;
+  font-size:8.5px !important;
+  line-height:1 !important;
+  padding:4px 5px !important;
+  min-height:26px !important;
+  border-radius:6px !important;
+  font-weight:900 !important;
+}
+.portfolio-quick-filters .sel-sum-btn.sel-sum-active{
+  background:#0b55b5 !important;
+  color:#ffffff !important;
+  border-color:#0b55b5 !important;
+}
+</style>
+
+
+<script id="selected-rows-3-summary-buttons-script">
+(function(){
+  let selectedSubsetMode = null; // 'total' | 'active' | 'hide' | null
+
+  function isHiddenRow(tr){
+    if(!tr) return false;
+    if(tr.dataset && tr.dataset.hidden === '1') return true;
+    const id = String((tr.dataset && (tr.dataset.id || tr.dataset.portfolioId)) || '').trim();
+    if(id && typeof hiddenLiveIds !== 'undefined' && hiddenLiveIds && hiddenLiveIds.has(id)) return true;
+    return false;
+  }
+
+  function getCheckedPortfolioRows(){
+    return [...document.querySelectorAll('#portfolioTable tbody tr')].filter(tr => {
+      const cb = tr.querySelector('.row-check');
+      return !!(cb && cb.checked);
+    });
+  }
+
+  function syncSummaryButtonsUI(){
+    const checked = getCheckedPortfolioRows();
+    const totalCount = checked.length;
+    const hideCount = checked.filter(isHiddenRow).length;
+    const activeCount = totalCount - hideCount;
+
+    const bTotal = document.getElementById('selTotalRowsBtn');
+    const bActive = document.getElementById('selActiveRowsBtn');
+    const bHide = document.getElementById('selHideRowsBtn');
+
+    if(bTotal){
+      bTotal.textContent = 'TOTAL ROWS: ' + totalCount;
+      bTotal.classList.toggle('sel-sum-active', selectedSubsetMode === 'total');
+    }
+    if(bActive){
+      bActive.textContent = 'ACTIVE: ' + activeCount;
+      bActive.classList.toggle('sel-sum-active', selectedSubsetMode === 'active');
+    }
+    if(bHide){
+      bHide.textContent = 'HIDE: ' + hideCount;
+      bHide.classList.toggle('sel-sum-active', selectedSubsetMode === 'hide');
+    }
+  }
+
+  function applySelectedSubsetFilter(){
+    if(!selectedSubsetMode) return;
+    const allTrs = [...document.querySelectorAll('#portfolioTable tbody tr')];
+    allTrs.forEach(tr => {
+      const cb = tr.querySelector('.row-check');
+      const isChecked = !!(cb && cb.checked);
+      const hidden = isHiddenRow(tr);
+      let match = false;
+      if(selectedSubsetMode === 'total') match = isChecked;
+      else if(selectedSubsetMode === 'active') match = isChecked && !hidden;
+      else if(selectedSubsetMode === 'hide') match = isChecked && hidden;
+      tr.style.display = match ? '' : 'none';
+    });
+    if(typeof updateTotal === 'function') updateTotal();
+  }
+
+  window.filterSelectedByMode = function(mode){
+    const checked = getCheckedPortfolioRows();
+    if(!checked.length){
+      alert('Select at least one portfolio row first.');
+      return;
+    }
+    if(selectedSubsetMode === mode){
+      selectedSubsetMode = null;
+      syncSummaryButtonsUI();
+      if(typeof filterPortfolio === 'function') filterPortfolio();
+      return;
+    }
+    selectedSubsetMode = mode;
+    syncSummaryButtonsUI();
+    applySelectedSubsetFilter();
+  };
+
+  const origUpdateRowCount = window.updateRowCount;
+  window.updateRowCount = function(){
+    if(typeof origUpdateRowCount === 'function') origUpdateRowCount.apply(this, arguments);
+    if(selectedSubsetMode && getCheckedPortfolioRows().length === 0){
+      selectedSubsetMode = null;
+    }
+    syncSummaryButtonsUI();
+  };
+
+  const origFilterPortfolio = window.filterPortfolio;
+  window.filterPortfolio = function(){
+    if(typeof origFilterPortfolio === 'function') origFilterPortfolio.apply(this, arguments);
+    if(selectedSubsetMode){
+      applySelectedSubsetFilter();
+    }
+    syncSummaryButtonsUI();
+  };
+
+  const origClearSearch = window.clearSearch;
+  window.clearSearch = function(){
+    selectedSubsetMode = null;
+    if(typeof origClearSearch === 'function') origClearSearch.apply(this, arguments);
+    syncSummaryButtonsUI();
+  };
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', syncSummaryButtonsUI);
+  }else{
+    syncSummaryButtonsUI();
+  }
 })();
 </script>
 
