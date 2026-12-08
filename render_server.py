@@ -5208,6 +5208,63 @@ def api_500(error):
     return error
 
 
+
+LONGTERM_MAP_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "holding_longterm.json")
+
+
+def _load_longterm_map():
+    try:
+        with open(LONGTERM_MAP_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_longterm_map(data):
+    try:
+        tmp = LONGTERM_MAP_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, LONGTERM_MAP_FILE)
+    except Exception as exc:
+        print("Longterm map save warning:", exc)
+
+
+@app.route("/api/holdings/longterm", methods=["POST"])
+def update_holdings_longterm():
+    """Mark or unmark selected holding rows as longterm."""
+    account, auth_error = _require_supervisor(can_manage=True)
+    if auth_error:
+        return auth_error
+
+    data = request.get_json(silent=True) or {}
+    ids = data.get("ids") or []
+    is_longterm = bool(data.get("longterm"))
+
+    if not isinstance(ids, list) or not ids:
+        return jsonify({"success": False, "message": "Select at least one portfolio row."}), 400
+
+    lt_map = _load_longterm_map()
+    updated = 0
+    for raw_id in ids:
+        key = str(raw_id or "").strip()
+        if not key:
+            continue
+        if is_longterm:
+            lt_map[key] = True
+        else:
+            lt_map.pop(key, None)
+        updated += 1
+
+    _save_longterm_map(lt_map)
+    return jsonify({
+        "success": True,
+        "longterm": is_longterm,
+        "updated": updated,
+        "message": f"{'Marked' if is_longterm else 'Removed longterm flag from'} {updated} row(s)."
+    })
+
 @app.route("/api/clients/login-control", methods=["POST"])
 def client_login_control():
     """Admin/supervisor-only login access control.
