@@ -1289,6 +1289,8 @@ def _load_all_holdings():
             "mtm": mtm,
             "industry": (h.get("industry") if h.get("industry") not in (None, "", "Unclassified") else _classify_symbol_fast(h.get("symbol"))[0]),
             "market_cap": (h.get("market_cap") if h.get("market_cap") not in (None, "", "Unclassified") else _classify_symbol_fast(h.get("symbol"))[1]),
+            # Persisted Admin Hide flag from public.holdings.hide.
+            "hide": h.get("hide"),
         })
     rows.sort(key=lambda x: x["mtm"], reverse=True)
     return rows
@@ -5049,6 +5051,75 @@ def delete_holding():
         return jsonify({"success": True, "data": deleted.data})
     except Exception as exc:
         return jsonify({"success": False, "message": "Sell/delete failed.", "error": str(exc)}), 500
+
+
+@app.route("/api/holdings/hide-selected", methods=["POST"])
+def hide_selected_holdings():
+    """Persist Admin Hide Selected / Hide Remove state in public.holdings.hide.
+
+    The holdings table's hide column is TEXT. HIDDEN is stored for hidden rows;
+    NULL is stored when a row is made visible again. Each row is authorized
+    against its actual client before the update is attempted.
+    """
+    if supabase is None:
+        return jsonify({"success": False, "message": supabase_config_error}), 500
+
+    data = request.get_json(silent=True) or {}
+    ids = data.get("ids") or []
+    hidden = bool(data.get("hidden", True))
+    if not isinstance(ids, list) or not ids:
+        return jsonify({"success": False, "message": "Select at least one portfolio row."}), 400
+
+    clean_ids = list(dict.fromkeys(str(value or "").strip() for value in ids if str(value or "").strip()))
+    if not clean_ids:
+        return jsonify({"success": False, "message": "No valid portfolio IDs were selected."}), 400
+
+    updated_ids, failed = [], []
+    hide_value = "HIDDEN" if hidden else None
+    try:
+        for key in clean_ids:
+            row = _holding_snapshot(key)
+            if not row:
+                failed.append({"id": key, "error": "Portfolio record not found."})
+                continue
+
+            client_id = str(row.get("client_id") or "").strip()
+            actor_type, account, auth_error = _require_owner_or_supervisor(client_id, can_manage=True)
+            if auth_error:
+                return auth_error
+            if actor_type == "supervisor" and not _supervisor_can_view(session.get("supervisor_id"), client_id):
+                return jsonify({"success": False, "message": f"Portfolio record {key} is outside this supervisor's access scope."}), 403
+
+            result = (supabase.table("holdings").update({"hide": hide_value})
+                      .eq("id", row.get("id")).execute())
+            if result.data:
+                updated_ids.append(key)
+            else:
+                failed.append({"id": key, "error": "Supabase did not confirm the update."})
+
+        if failed:
+            return jsonify({
+                "success": False,
+                "message": f"Updated {len(updated_ids)} of {len(clean_ids)} selected row(s).",
+                "updated": updated_ids,
+                "failed": failed,
+            }), 207
+
+        return jsonify({
+            "success": True,
+            "message": f"{len(updated_ids)} portfolio row(s) {'hidden' if hidden else 'made visible'} successfully.",
+            "updated": updated_ids,
+            "hidden": hidden,
+        })
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({
+            "success": False,
+            "message": "Could not save Hide status to Supabase.",
+            "error": str(exc),
+            "updated": updated_ids,
+            "failed": failed,
+        }), 500
 
 
 @app.route("/api/holdings/delete-selected", methods=["POST"])
