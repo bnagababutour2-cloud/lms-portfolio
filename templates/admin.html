@@ -3449,9 +3449,17 @@ window.setLogbookFilter=async function(filter,button){
      b.addEventListener('click',(e)=>{
        e.preventDefault();
        if(hoverTimer) clearTimeout(hoverTimer);
-       selectLogbookClient(b.dataset.logbookClient);
+       const clickedClientId = String(b.dataset.logbookClient || '').trim();
+       const mainClientInput = document.getElementById('clientSearch');
+       if(mainClientInput && clickedClientId){
+         mainClientInput.value = clickedClientId;
+         if(typeof filterPortfolio === 'function'){
+           filterPortfolio();
+         }
+       }
+       selectLogbookClient(clickedClientId);
        // Refresh after selection so the response is not discarded as stale.
-       window.refreshClientFinancialsFast(b.dataset.logbookClient);
+       window.refreshClientFinancialsFast(clickedClientId);
      });
      b.addEventListener('mouseenter',()=>{
        const cid = b.dataset.logbookClient;
@@ -3749,18 +3757,24 @@ window.setLogbookFilter=async function(filter,button){
    const finSearchInput=document.getElementById('finTableSearch');
    const logbookSearchInput=document.getElementById('logbookClientSearchInput');
 
+   const visiblePortfolioRows=[...document.querySelectorAll('#portfolioTable tbody tr')].filter(r=>r.style.display!=='none');
+   const visibleIds=[...new Set(visiblePortfolioRows.map(r=>String(r.dataset.client||r.cells[1]?.textContent||'').trim()).filter(Boolean))];
+   const exactPortfolioClient=clientId ? visibleIds.find(x=>x.toLowerCase()===clientId.toLowerCase()) : null;
+   const targetClientId=exactPortfolioClient || clientId;
+   const exactFlag=Boolean(exactPortfolioClient);
+
    if(finSearchInput){
-     finSearchInput.value=clientId;
+     finSearchInput.value=targetClientId;
      if(typeof window.filterFinancialTable==='function'){
-       window.filterFinancialTable(clientId,!!clientId);
+       window.filterFinancialTable(targetClientId,exactFlag);
      }
    }
    const agingSearchInput=document.getElementById('agingTableSearch');
-   if(agingSearchInput){agingSearchInput.value=clientId;}
-   if(typeof window.filterAgingTable==='function'){window.filterAgingTable(clientId,!!clientId);}
+   if(agingSearchInput){agingSearchInput.value=targetClientId;}
+   if(typeof window.filterAgingTable==='function'){window.filterAgingTable(targetClientId,exactFlag);}
    const aging90SearchInput=document.getElementById('aging90DaysTableSearch');
-   if(aging90SearchInput){aging90SearchInput.value=clientId;}
-   if(typeof window.filterAging90DaysTable==='function'){window.filterAging90DaysTable(clientId,!!clientId);}
+   if(aging90SearchInput){aging90SearchInput.value=targetClientId;}
+   if(typeof window.filterAging90DaysTable==='function'){window.filterAging90DaysTable(targetClientId,exactFlag);}
 
    if(!clientId){
      mainSearchExactClient=null;
@@ -5362,6 +5376,53 @@ body.admin-full-view #clientFinancialDetailsCard.fin-client-selected td{
   });
   document.addEventListener('click',event=>{if(event.target.closest('button')?.textContent?.trim()==='CLEAR SEARCH')setTimeout(sync90ToVisiblePortfolio,0);});
   load90();
+})();
+</script>
+
+<script id="sync-financial-table-to-portfolio">
+(function(){
+  function syncFinancialToVisiblePortfolio(){
+    const body=document.querySelector('#portfolioTable tbody');
+    if(!body)return;
+    const visible=[...body.querySelectorAll('tr')].filter(r=>r.style.display!=='none');
+    const ids=[...new Set(visible.map(r=>String(r.dataset.client||r.cells[1]?.textContent||'').trim()).filter(Boolean))];
+    const finInput=document.getElementById('finTableSearch');
+    const mainClient=String(document.getElementById('clientSearch')?.value||'').trim();
+    if(finInput)finInput.value=mainClient;
+    if(typeof window.filterFinancialTable!=='function')return;
+    if(mainClient){
+      const exact=ids.find(x=>x.toLowerCase()===mainClient.toLowerCase());
+      if(exact){
+        window.filterFinancialTable(exact,true);
+        return;
+      }
+      window.filterFinancialTable(mainClient,false);
+      return;
+    }
+    const finTbody=document.getElementById('clientFinancialTableBody');
+    if(!finTbody)return;
+    const allowed=new Set(ids.map(x=>x.toLowerCase()));
+    let shown=0;
+    finTbody.querySelectorAll('tr[data-fin-client]').forEach(r=>{
+      const rc=String(r.dataset.finClient||'').trim().toLowerCase();
+      const ok=!allowed.size||allowed.has(rc);
+      r.style.display=ok?'':'none';
+      if(ok)shown++;
+    });
+    const badge=document.getElementById('finTableCount');
+    if(badge)badge.textContent=shown+' records';
+  }
+  ['clientSearch','symbolSearch','productSearch','exchangeSearch'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    el.addEventListener('input',()=>setTimeout(syncFinancialToVisiblePortfolio,0));
+    el.addEventListener('change',()=>setTimeout(syncFinancialToVisiblePortfolio,0));
+  });
+  document.addEventListener('click',event=>{
+    if(event.target.closest('button')?.textContent?.trim()==='CLEAR SEARCH'){
+      setTimeout(syncFinancialToVisiblePortfolio,0);
+    }
+  });
 })();
 </script>
 
