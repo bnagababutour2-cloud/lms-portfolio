@@ -1055,6 +1055,9 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
  .m-control-search .m-search-icon{font-size:17px;padding:2px 8px;height:29px}
  .m-count-chip{flex:0 0 auto;background:#f5f8fc;border:1px solid #d8e4f0;border-radius:6px;padding:6px 5px;font-size:8px;font-weight:900;color:#536b84}
  .m-count-chip b{color:#052d70;font-size:10px}
+ .m-count-chip{cursor:pointer;font-family:inherit;line-height:1.2}
+ .m-count-chip.m-count-active{background:#0b55b5!important;border-color:#0b55b5!important;color:#fff!important}
+ .m-count-chip.m-count-active b{color:#fff!important}
  .m-control-search .m-client-action{display:none}
  .m-control-search .m-client-action.is-ready{display:inline-block}
  .m-selected-client-note{font-size:9px;color:#60748a;padding:0 3px}
@@ -1767,8 +1770,9 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         <button type="button" class="m-search-icon" aria-label="Search client" onclick="mFilter()">⌕</button>
         <input id="mSymbolSearch" type="search" placeholder="Search symbol (multiple: comma)" oninput="mFilter()" autocomplete="off">
         <button type="button" id="mClearPortfolioSearch" class="m-clear-search-btn" onclick="mClearMobileSearches()" aria-label="Clear client and symbol searches">CLEAR</button>
-        <span class="m-count-chip">ROWS <b id="mTotalRows">0</b></span>
-        <span class="m-count-chip">HIDDEN <b id="mTopHiddenCount">0</b></span>
+        <button type="button" class="m-count-chip" data-m-selected-mode="total" onclick="mFilterSelectedByMode('total',this)">TOTAL ROWS <b class="mTotalRowsValue">0</b></button>
+        <button type="button" class="m-count-chip" data-m-selected-mode="active" onclick="mFilterSelectedByMode('active',this)">ACTIVE <b class="mActiveRowsValue">0</b></button>
+        <button type="button" class="m-count-chip" data-m-selected-mode="hide" onclick="mFilterSelectedByMode('hide',this)">HIDE <b class="mHiddenRowsValue">0</b></button>
         <button type="button" onclick="mOpenSelectedAnalytics()">TRADE ANALYTICAL</button>
         <button type="button" id="mCfBtn" class="m-client-action" onclick="mOpenSelectedClientFeature('clientFinancialDetailsCard','Client Financial Details')">CF</button>
         <button type="button" id="mCaBtn" class="m-client-action" onclick="mOpenSelectedClientFeature('agingDetailsCard','Client Aging Details')">CA</button>
@@ -1918,9 +1922,9 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     <div class="m-drawer-label">CLIENT ID / SYMBOL SEARCH</div>
     <input id="mDrawerSearch" type="search" placeholder="Enter Client ID or Symbol" oninput="mApplyDrawerSearch()">
     <div class="m-drawer-counts">
-      <button type="button" onclick="mShowVisibleOnly()">TOTAL ROWS: <span id="mTotalRows">0</span></button>
-      <button type="button" onclick="mShowFocused()">FOCUSED: <span id="mFocusedRows">0</span></button>
-      <button type="button" onclick="mShowHidden()">HIDDEN: <span id="mHiddenCount">0</span></button>
+      <button type="button" data-m-selected-mode="total" onclick="mFilterSelectedByMode('total',this)">TOTAL ROWS: <span class="mTotalRowsValue">0</span></button>
+      <button type="button" data-m-selected-mode="active" onclick="mFilterSelectedByMode('active',this)">ACTIVE: <span class="mActiveRowsValue">0</span></button>
+      <button type="button" data-m-selected-mode="hide" onclick="mFilterSelectedByMode('hide',this)">HIDE: <span class="mHiddenRowsValue">0</span></button>
     </div>
     <button class="m-drawer-action" onclick="mShowVisibleOnly()">▦ &nbsp; ALL (Exclusive Hide)</button>
     <button class="m-drawer-action" onclick="mShowAll()">◉ &nbsp; SHOW ALL (Including Hidden)</button>
@@ -1951,6 +1955,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
  window._mRows=rows;
  let mActivePrefix='';
  let mActiveSlab='';
+ let mSelectedSubsetMode=null;
  (function initMobileUrlFilters(){
    try{
      const sp=new URLSearchParams(window.location.search);
@@ -2067,10 +2072,13 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
    const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');
    const viewMode=localStorage.getItem('lm_mobile_view_mode')||'all';
    const clientInvTotals=mBuildClientInvTotals();
-   const hc=document.getElementById('mHiddenCount'); if(hc) hc.textContent=hidden.length;
-   const thc=document.getElementById('mTopHiddenCount'); if(thc) thc.textContent=hidden.length;
-   const tc=document.getElementById('mTotalRows'); if(tc) tc.textContent=rows.length;
-   const fc=document.getElementById('mFocusedRows'); if(fc) fc.textContent=selected.filter(i=>!hidden.includes(i)).length;
+   const selectedExisting=rows.filter(x=>selected.includes(x.i));
+   const selectedHidden=selectedExisting.filter(x=>hidden.includes(x.i)).length;
+   const selectedActive=selectedExisting.length-selectedHidden;
+   document.querySelectorAll('.mTotalRowsValue').forEach(el=>el.textContent=String(selectedExisting.length));
+   document.querySelectorAll('.mActiveRowsValue').forEach(el=>el.textContent=String(selectedActive));
+   document.querySelectorAll('.mHiddenRowsValue').forEach(el=>el.textContent=String(selectedHidden));
+   document.querySelectorAll('[data-m-selected-mode]').forEach(el=>el.classList.toggle('m-count-active',el.dataset.mSelectedMode===mSelectedSubsetMode));
    mSyncQuickFilterUi();
    const list=document.getElementById('mListRows'); list.innerHTML='';
    const rowMatches=function(x, checkMode){
@@ -2085,7 +2093,8 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
      const slabOk=mMatchesSlab(clientInvTotals[x.client]||0, mActiveSlab);
      const clientSearchMatch=!qTerms.length||qTerms.some(term=>x.client.includes(term));
      const symbolSearchMatch=!symbolTerms.length||symbolTerms.some(term=>x.symbol.includes(term));
-     return modeOk&&multiOk&&drawerMatch&&hiddenSearchMatch&&prefixOk&&slabOk&&clientSearchMatch&&symbolSearchMatch;
+     const selectedSubsetOk=!mSelectedSubsetMode || (selected.includes(x.i) && (mSelectedSubsetMode==='total' || (mSelectedSubsetMode==='active'&&!isHidden) || (mSelectedSubsetMode==='hide'&&isHidden)));
+     return modeOk&&multiOk&&drawerMatch&&hiddenSearchMatch&&prefixOk&&slabOk&&clientSearchMatch&&symbolSearchMatch&&selectedSubsetOk;
    };
    rows.slice().sort((a,b)=>b.mtm-a.mtm).filter(x=>rowMatches(x,true)).slice(0,100).forEach(x=>{
      const d=document.createElement('div');d.className='m-row';d.dataset.idx=x.i;
@@ -2113,7 +2122,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
    if(msg)msg.textContent='Search cleared. Choose a client and/or symbol to load analytics.';
    _mAnalyticsSeq++;
  };
- window.mToggleRow=function(idx,btn){let selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');if(selected.includes(idx)){selected=selected.filter(i=>i!==idx)}else{selected.push(idx)}localStorage.setItem('lm_mobile_selected_rows',JSON.stringify(selected));mRender();};
+ window.mToggleRow=function(idx,btn){let selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');if(selected.includes(idx)){selected=selected.filter(i=>i!==idx)}else{selected.push(idx)}localStorage.setItem('lm_mobile_selected_rows',JSON.stringify(selected));if(!selected.length)mSelectedSubsetMode=null;mRender();};
  window.mSelect10=function(){let selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');rows.slice().sort((a,b)=>b.mtm-a.mtm).filter(x=>!hidden.includes(x.i)).slice(0,10).forEach(x=>{if(!selected.includes(x.i))selected.push(x.i)});localStorage.setItem('lm_mobile_selected_rows',JSON.stringify(selected));mRender();};
  window.mHideSelected=function(){const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');const hidden=JSON.parse(localStorage.getItem('lm_mobile_hidden_rows')||'[]');const merged=[...new Set(hidden.concat(selected))];localStorage.setItem('lm_mobile_hidden_rows',JSON.stringify(merged));localStorage.setItem('lm_mobile_selected_rows','[]');localStorage.setItem('lm_mobile_view_mode','all');mRender();mCloseDrawer();};
  // ALL (Exclusive Hide): show every row except rows whose hidden status is retained.
@@ -2122,9 +2131,18 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
  window.mShowAll=function(){localStorage.setItem('lm_mobile_view_mode','allIncludingHidden');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
  // HIDE REMOVE: clear the hidden list; no portfolio records are deleted.
  window.mHideRemove=function(){localStorage.setItem('lm_mobile_hidden_rows','[]');localStorage.setItem('lm_mobile_view_mode','all');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
- window.mClearSelection=function(){localStorage.setItem('lm_mobile_selected_rows','[]');mRender();mCloseDrawer();};
+ window.mClearSelection=function(){localStorage.setItem('lm_mobile_selected_rows','[]');mSelectedSubsetMode=null;mRender();mCloseDrawer();};
  window.mShowFocused=function(){localStorage.setItem('lm_mobile_view_mode','focus');mRender();mCloseDrawer();};
  window.mShowHidden=function(){mActivePrefix='';mActiveSlab='';localStorage.setItem('lm_mobile_view_mode','hidden');const q=document.getElementById('mDrawerSearch');if(q)q.value='';mRender();mCloseDrawer();};
+ window.mFilterSelectedByMode=function(mode,btn){
+   const selected=JSON.parse(localStorage.getItem('lm_mobile_selected_rows')||'[]');
+   const selectedExisting=rows.filter(x=>selected.includes(x.i));
+   if(!selectedExisting.length){alert('Select at least one portfolio row first.');return;}
+   mSelectedSubsetMode=(mSelectedSubsetMode===mode)?null:mode;
+   mRender();
+   if(btn && btn.closest('#mDrawer')) mCloseDrawer();
+ };
+
  window.mApplyDrawerSearch=function(){mRender();};
  // Pressing Enter in the mobile Client ID / Symbol search opens the first matching portfolio detail.
  window.mOpenFirstDrawerSearchMatch=function(){
