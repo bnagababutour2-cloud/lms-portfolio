@@ -2798,8 +2798,8 @@ function setLiveViewVisible(){
 }
 
 function setLiveViewAll(){
-  // SHOW HIDDEN / SHOW ALL: include hidden rows without deleting the saved hidden list.
-  liveViewMode='all';
+  // SHOW HIDDEN: display ONLY rows marked hidden; preserve their saved hide status.
+  liveViewMode='hide';
   window.__focusLiveIds=null;
   saveLiveView();
   applyLiveView();
