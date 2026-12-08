@@ -1325,7 +1325,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 <button class="btn light" onclick="clearRowSelection()">CLEAR</button>
 <button class="btn green" onclick="downloadSelectedRows()">DOWNLOAD SELECTED</button>
 {% if can_manage %}<button class="btn red" onclick="deleteSelectedRows()">DELETE SELECTED</button>{% endif %}
-<span class="pill" id="rowCount">0 selected</span><button type="button" class="btn" id="longtermMarkBtn" style="background:#0b55b5;color:#fff" onclick="markSelectedLongterm()">LONGTERM</button><button type="button" class="btn light" id="longtermRemoveBtn" onclick="removeSelectedLongterm()">LTR</button></span></span></span><div class="logbook-filter-row logbook-filter-duplicate" aria-label="Trade recency quick filters"><button type="button" class="btn light" data-logbook-filter="all" onclick="setLogbookFilter('all',this)">ALL</button><button type="button" class="btn light" data-logbook-filter="0-9" onclick="setLogbookFilter('0-9',this)">LAST 10</button><button type="button" class="btn light" data-logbook-filter="10-29" onclick="setLogbookFilter('10-29',this)">10-30</button><button type="button" class="btn light" data-logbook-filter="30-59" onclick="setLogbookFilter('30-59',this)">30-60</button><button type="button" class="btn light" data-logbook-filter="60+" onclick="setLogbookFilter('60+',this)">&gt;60</button><button type="button" class="btn light" onclick="clearLogbookFilterState()">CLEAR</button></div></div>
+<span class="pill" id="rowCount">0 selected</span></span></span></span><div class="logbook-filter-row logbook-filter-duplicate" aria-label="Trade recency quick filters"><button type="button" class="btn light" data-logbook-filter="all" onclick="setLogbookFilter('all',this)">ALL</button><button type="button" class="btn light" data-logbook-filter="0-9" onclick="setLogbookFilter('0-9',this)">LAST 10</button><button type="button" class="btn light" data-logbook-filter="10-29" onclick="setLogbookFilter('10-29',this)">10-30</button><button type="button" class="btn light" data-logbook-filter="30-59" onclick="setLogbookFilter('30-59',this)">30-60</button><button type="button" class="btn light" data-logbook-filter="60+" onclick="setLogbookFilter('60+',this)">&gt;60</button><button type="button" class="btn light" onclick="clearLogbookFilterState()">CLEAR</button></div></div>
 <div class="table-wrap"><table id="portfolioTable"><thead><tr>
 <th><input class="check" type="checkbox" onchange="toggleAllRows(this)"></th>
 <th>Client <span class="sortbtn"><button onclick="sortTable(1,true)">▲</button><button onclick="sortTable(1,false)">▼</button></span></th>
@@ -2833,77 +2833,6 @@ function unhideSelectedFromLive(){
   clearRowSelection();
   applyLiveView();
 }
-
-const LONGTERM_STORAGE_KEY='lms_admin_longterm_rows_v1';
-function getLongtermIds(){
-  try{ return new Set(JSON.parse(localStorage.getItem(LONGTERM_STORAGE_KEY)||'[]').map(String)); }
-  catch(e){ return new Set(); }
-}
-function saveLongtermIds(idSet){
-  try{ localStorage.setItem(LONGTERM_STORAGE_KEY, JSON.stringify([...idSet])); }
-  catch(e){}
-}
-function getRowUniqueKey(tr){
-  return String(tr.dataset.id||tr.dataset.portfolioId||'').trim();
-}
-function applyLongtermBadges(){
-  const ltSet=getLongtermIds();
-  document.querySelectorAll('#portfolioTable tbody tr').forEach(tr=>{
-    const key=getRowUniqueKey(tr);
-    const isLt=(key && ltSet.has(key)) || tr.dataset.longterm==='true';
-    tr.classList.toggle('is-longterm', isLt);
-    const prodCell=tr.cells[3];
-    if(!prodCell) return;
-    const existing=prodCell.querySelector('.lt-badge');
-    if(isLt && !existing){
-      const badge=document.createElement('span');
-      badge.className='lt-badge';
-      badge.textContent='LT';
-      badge.title='Longterm Holding';
-      prodCell.appendChild(badge);
-    }else if(!isLt && existing){
-      existing.remove();
-    }
-  });
-}
-async function markSelectedLongterm(){
-  const rows=[...document.querySelectorAll('.row-check:checked')].map(cb=>cb.closest('tr')).filter(Boolean);
-  if(!rows.length){alert('Select at least one row to mark as LONGTERM.');return;}
-  const ids=rows.map(getRowUniqueKey).filter(Boolean);
-  const ltSet=getLongtermIds();
-  ids.forEach(id=>ltSet.add(id));
-  rows.forEach(r=>{ r.dataset.longterm='true'; });
-  saveLongtermIds(ltSet);
-  applyLongtermBadges();
-  clearRowSelection();
-  try{
-    await fetch('/api/holdings/longterm',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ids, longterm:true})
-    });
-  }catch(e){}
-}
-async function removeSelectedLongterm(){
-  const rows=[...document.querySelectorAll('.row-check:checked')].map(cb=>cb.closest('tr')).filter(Boolean);
-  if(!rows.length){alert('Select at least one row to remove the LONGTERM flag (LTR).');return;}
-  const ids=rows.map(getRowUniqueKey).filter(Boolean);
-  const ltSet=getLongtermIds();
-  ids.forEach(id=>ltSet.delete(id));
-  rows.forEach(r=>{ r.dataset.longterm='false'; });
-  saveLongtermIds(ltSet);
-  applyLongtermBadges();
-  clearRowSelection();
-  try{
-    await fetch('/api/holdings/longterm',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ids, longterm:false})
-    });
-  }catch(e){}
-}
-document.addEventListener('DOMContentLoaded', applyLongtermBadges);
-
 
 function focusSelectedLive(){
   const rows=[...document.querySelectorAll('.row-check:checked')].map(x=>x.closest('tr')).filter(Boolean);
@@ -6359,9 +6288,6 @@ async function deleteClientPortfolioFromQuickBox(){
   font-size:8px !important;
   white-space:nowrap !important;
 }
-
-tr.is-longterm td{background:#fffbeb !important}
-.lt-badge{display:inline-block;margin-left:5px;padding:1px 5px;border-radius:4px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-size:9px;font-weight:900;vertical-align:middle}
 </style>
 
 
