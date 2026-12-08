@@ -853,7 +853,7 @@ class _PostgresQuery:
         except ImportError as exc:
             raise RuntimeError("psycopg2-binary is required for DATABASE_URL mode") from exc
 
-        allowed_tables = {"clients", "holdings", "client_financial_details", "aging", "aging_90days"}
+        allowed_tables = {"clients", "holdings", "trade_logs", "client_financial_details", "aging", "aging_90days"}
         if self.table not in allowed_tables:
             raise RuntimeError(f"Unsupported table: {self.table}")
 
@@ -4772,6 +4772,84 @@ def download_clients():
 
 
 # -------------------------
+# Permanent Supabase trade history
+# -------------------------
+def _trade_log_product(row, fallback="-"):
+    row = row or {}
+    product = str(row.get("product") or fallback or "-").strip().upper()
+    if product != "-":
+        return product
+    key = str(row.get("id") or row.get("portfolio_id") or "").strip()
+    if not key:
+        return "-"
+    product_map = _load_product_map()
+    return str(product_map.get(key) or product_map.get("P:" + key) or fallback or "-").strip().upper()
+
+
+def _append_trade_log(side, row, *, old_values=None, new_values=None, product=None):
+    """Write one immutable BUY/SELL/MODIFY event to Supabase trade_logs."""
+    row = row or {}
+    trade_date = _clean_trade_date(row.get("trade_date") or row.get("date"))
+    if not trade_date:
+        trade_date = datetime.utcnow().date().isoformat()
+    resolved_product = _trade_log_product(row, product)
+    old_payload = dict(old_values) if isinstance(old_values, dict) else old_values
+    new_payload = dict(new_values if new_values is not None else row) if isinstance(new_values if new_values is not None else row, dict) else new_values
+    if isinstance(old_payload, dict):
+        old_payload.setdefault("product", resolved_product)
+    if isinstance(new_payload, dict):
+        new_payload.setdefault("product", resolved_product)
+    log_row = {
+        "trade_key": str(uuid.uuid4()),
+        "trade_date": trade_date,
+        "client_id": str(row.get("client_id") or "").strip(),
+        "symbol": str(row.get("symbol") or "").strip().upper(),
+        "product": resolved_product,
+        "side": str(side or "").strip().upper(),
+        "exchange": str(row.get("exchange") or "BSE").strip().upper(),
+        "quantity": _clean_number(row.get("quantity", row.get("qty", 0))),
+        "price": _clean_number(row.get("buy_price", row.get("price", 0))),
+        "portfolio_id": str(row.get("portfolio_id") or row.get("id") or "").strip() or None,
+        "old_values": json.loads(json.dumps(old_payload, default=str)) if old_payload is not None else None,
+        "new_values": json.loads(json.dumps(new_payload, default=str)),
+    }
+    if not log_row["client_id"] or not log_row["symbol"]:
+        raise ValueError("Trade log requires client_id and symbol.")
+    result = supabase.table("trade_logs").insert(log_row).execute()
+    if not result.data:
+        raise RuntimeError("Supabase did not confirm that the trade log was saved.")
+    return result.data[0]
+
+
+def _holding_snapshot(key):
+    for col in ("id", "portfolio_id"):
+        try:
+            result = supabase.table("holdings").select("*").eq(col, key).limit(1).execute()
+            if result.data:
+                return result.data[0]
+        except Exception:
+            pass
+    return None
+
+
+@app.route("/api/admin/trade-logs", methods=["GET"])
+def admin_trade_logs():
+    account, auth_error = _require_supervisor()
+    if auth_error:
+        return auth_error
+    db_error = _require_db()
+    if db_error:
+        return db_error
+    try:
+        result = supabase.table("trade_logs").select("*").order("created_at", desc=True).limit(5000).execute()
+        supervisor_id = session.get("supervisor_id")
+        logs = [x for x in (result.data or []) if _supervisor_can_view(supervisor_id, x.get("client_id"))]
+        return jsonify({"success": True, "logs": logs, "count": len(logs)})
+    except Exception as exc:
+        return jsonify({"success": False, "message": "Could not load trade history.", "error": str(exc)}), 500
+
+
+# -------------------------
 # Holdings add / modify / delete
 # -------------------------
 
@@ -4878,8 +4956,8 @@ def add_holding():
         result = supabase.table("holdings").insert(row).execute()
         saved_rows = result.data or []
         if saved_rows:
-            product_map = _load_product_map()
             saved = saved_rows[0]
+            product_map = _load_product_map()
             sid = str(saved.get("id") or "").strip()
             pid = str(saved.get("portfolio_id") or "").strip()
             if sid:
@@ -4887,6 +4965,15 @@ def add_holding():
             if pid:
                 product_map["P:" + pid] = product
             _save_product_map(product_map)
+            try:
+                _append_trade_log("BUY", saved, product=product, new_values=saved)
+            except Exception:
+                # Do not leave a successful BUY without its permanent audit row.
+                if sid:
+                    supabase.table("holdings").delete().eq("id", sid).execute()
+                elif pid:
+                    supabase.table("holdings").delete().eq("portfolio_id", pid).execute()
+                raise
         return jsonify({"success": True, "data": saved_rows})
     except Exception as exc:
         return jsonify({"success": False, "message": "Add failed.", "error": str(exc)}), 500
@@ -4905,9 +4992,30 @@ def modify_holding():
     if actor_type == "supervisor" and not _supervisor_can_view(session.get("supervisor_id"), target_client):
         return jsonify({"success": False, "message": "Portfolio record is outside this supervisor's access scope."}), 403
     try:
+        old_row = _holding_snapshot(key)
+        if not old_row:
+            return jsonify({"success": False, "message": "Portfolio record not found."}), 404
+        old_product = _trade_log_product(old_row)
+        old_snapshot = dict(old_row)
+        old_snapshot["product"] = old_product
         updated = _holding_update(key, data)
         if not updated:
             return jsonify({"success": False, "message": "Portfolio record not found."}), 404
+        new_row = dict(updated[0])
+        new_row["product"] = str(data.get("product") or old_product or "-").strip().upper()
+        try:
+            _append_trade_log("MODIFY", new_row, product=new_row["product"], old_values=old_snapshot, new_values=new_row)
+        except Exception:
+            # Restore the prior holding and product metadata if its audit event cannot be persisted.
+            restore = {k: v for k, v in old_row.items() if k not in ("id", "portfolio_id", "created_at")}
+            supabase.table("holdings").update(restore).eq("id", old_row.get("id")).execute()
+            pm = _load_product_map()
+            sid = str(old_row.get("id") or key).strip()
+            pid = str(old_row.get("portfolio_id") or "").strip()
+            if sid: pm[sid] = old_product
+            if pid: pm["P:" + pid] = old_product
+            _save_product_map(pm)
+            raise
         return jsonify({"success": True, "data": updated})
     except Exception as exc:
         return jsonify({"success": False, "message": "Modify failed.", "error": str(exc)}), 500
@@ -4926,16 +5034,21 @@ def delete_holding():
     if actor_type == "supervisor" and not _supervisor_can_view(session.get("supervisor_id"), target_client):
         return jsonify({"success": False, "message": "Portfolio record is outside this supervisor's access scope."}), 403
     try:
-        for col in ("id", "portfolio_id"):
-            try:
-                result = supabase.table("holdings").delete().eq(col, key).execute()
-                if result.data:
-                    return jsonify({"success": True, "data": result.data})
-            except Exception:
-                pass
-        return jsonify({"success": False, "message": "Portfolio record not found."}), 404
+        old_row = _holding_snapshot(key)
+        if not old_row:
+            return jsonify({"success": False, "message": "Portfolio record not found."}), 404
+        deleted = supabase.table("holdings").delete().eq("id", old_row.get("id")).execute()
+        if not deleted.data:
+            return jsonify({"success": False, "message": "Portfolio record could not be deleted."}), 500
+        try:
+            _append_trade_log("SELL", old_row, new_values=old_row)
+        except Exception:
+            # Restore the deleted holding if the SELL event was not persisted.
+            supabase.table("holdings").insert(old_row).execute()
+            raise
+        return jsonify({"success": True, "data": deleted.data})
     except Exception as exc:
-        return jsonify({"success": False, "message": "Delete failed.", "error": str(exc)}), 500
+        return jsonify({"success": False, "message": "Sell/delete failed.", "error": str(exc)}), 500
 
 
 @app.route("/api/holdings/delete-selected", methods=["POST"])
@@ -4977,7 +5090,7 @@ def delete_selected_holdings():
                     result = (
                         supabase
                         .table("holdings")
-                        .select("id,portfolio_id,client_id")
+                        .select("*")
                         .eq(col, key)
                         .limit(1)
                         .execute()
@@ -5035,6 +5148,12 @@ def delete_selected_holdings():
             )
 
             if result.data:
+                try:
+                    _append_trade_log("SELL", row, new_values=row)
+                except Exception:
+                    # Restore this row so a bulk delete cannot bypass the audit log.
+                    supabase.table("holdings").insert(row).execute()
+                    raise
                 deleted += len(result.data)
             else:
                 # Verify deletion if Supabase returns no deleted rows.
