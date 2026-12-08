@@ -3971,98 +3971,40 @@ if(mobileSymbolInput){
   `;
   document.body.appendChild(drawer);
 
-  const LOCAL_LOG_KEY = 'lms_admin_trade_logs_v1';
   let combinedLogs = [];
 
   function escHtml(v){
     return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
 
-  function getLocalSessionLogs(){
-    try { return JSON.parse(localStorage.getItem(LOCAL_LOG_KEY) || '[]'); }
-    catch(e){ return []; }
-  }
-
-  window.recordLocalTradeLog = function(entry){
-    try {
-      const list = getLocalSessionLogs();
-      list.unshift({
-        timestamp: new Date().toLocaleString('en-IN', {hour12:true}),
-        date: entry.date || new Date().toISOString().slice(0,10),
-        client_id: (entry.client_id || '-').toUpperCase(),
-        symbol: (entry.symbol || '-').toUpperCase(),
-        side: (entry.side || 'BUY').toUpperCase(),
-        product: (entry.product || '-').toUpperCase(),
-        exchange: (entry.exchange || '-').toUpperCase(),
-        qty: Number(entry.qty || 0),
-        price: Number(entry.price || 0),
-        source: 'Admin Action'
-      });
-      localStorage.setItem(LOCAL_LOG_KEY, JSON.stringify(list.slice(0, 300)));
-    } catch(e){}
-  };
-
-  function buildPortfolioTradeLogs(){
-    const rows = [...document.querySelectorAll('#portfolioTable tbody tr')];
-    return rows.map(r => {
-      const client = (r.cells[1]?.innerText || '').trim();
-      const symbol = (r.cells[2]?.innerText || '').trim();
-      const product = (r.cells[3]?.innerText || '').trim();
-      const exchange = (r.cells[4]?.innerText || '').trim();
-      const qty = Number((r.cells[7]?.innerText || '0').replace(/,/g, '')) || 0;
-      const buy = Number((r.cells[8]?.innerText || '0').replace(/,/g, '')) || 0;
-      const tDate = (r.cells[10]?.innerText || '-').trim();
-      const pid = (r.cells[11]?.innerText || '-').trim();
-      return {
-        timestamp: tDate !== '-' ? tDate : 'Active Holding',
-        date: tDate !== '-' ? tDate : '',
-        client_id: client,
-        symbol: symbol,
-        side: 'BUY',
-        product: product,
-        exchange: exchange,
-        qty: qty,
-        price: buy,
-        id: pid,
-        source: 'Portfolio'
-      };
-    });
-  }
-
   window.refreshTradeLogsHistory = async function(){
     const tbody = document.getElementById('tlogTableBody');
-    if(tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:18px;color:#60748a">Loading trade logs history…</td></tr>';
-
-    let serverLogs = [];
+    if(tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:18px;color:#60748a">Loading permanent Supabase trade history…</td></tr>';
     try {
       const res = await fetch('/api/admin/trade-logs?_=' + Date.now(), {credentials:'same-origin', cache:'no-store'});
-      if(res.ok){
-        const data = await res.json();
-        if(data && data.success && Array.isArray(data.logs)){
-          serverLogs = data.logs.map(x => ({
-            timestamp: x.timestamp || x.trade_time || x.trade_date || '-',
-            date: x.trade_date || x.date || '',
-            client_id: String(x.client_id || '-').toUpperCase(),
-            symbol: String(x.symbol || '-').toUpperCase(),
-            side: String(x.side || x.action || x.type || 'BUY').toUpperCase(),
-            product: String(x.product || '-').toUpperCase(),
-            exchange: String(x.exchange || '-').toUpperCase(),
-            qty: Number(x.qty || x.quantity || 0),
-            price: Number(x.price || x.buy_price || 0),
-            source: 'Server Log'
-          }));
-        }
-      }
-    } catch(e){}
-
-    const localLogs = getLocalSessionLogs();
-    const portfolioLogs = buildPortfolioTradeLogs();
-
-    // Sort portfolio logs newest trade date first
-    portfolioLogs.sort((a,b) => (b.date || '').localeCompare(a.date || ''));
-
-    combinedLogs = [...localLogs, ...serverLogs, ...portfolioLogs];
-    window.renderTradeLogsTable();
+      const data = await res.json();
+      if(!res.ok || !data || !data.success) throw new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
+      combinedLogs = (Array.isArray(data.logs) ? data.logs : []).map(x => ({
+        timestamp: x.created_at || x.trade_date || '-',
+        date: String(x.trade_date || x.date || '').slice(0,10),
+        client_id: String(x.client_id || '-').toUpperCase(),
+        symbol: String(x.symbol || '-').toUpperCase(),
+        side: String(x.side || x.action || x.type || '-').toUpperCase(),
+        product: String(x.product || '-').toUpperCase(),
+        exchange: String(x.exchange || '-').toUpperCase(),
+        qty: Number(x.quantity ?? x.qty ?? 0),
+        price: Number(x.price ?? x.buy_price ?? 0),
+        old_values: x.old_values || null,
+        new_values: x.new_values || null,
+        source: 'Supabase'
+      }));
+      window.renderTradeLogsTable();
+    } catch(e) {
+      combinedLogs = [];
+      if(tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:#b91c1c">Unable to load Supabase trade history: ' + escHtml(e.message) + '</td></tr>';
+      const countEl = document.getElementById('tlogSummaryCount');
+      if(countEl) countEl.textContent = 'History load failed';
+    }
   };
 
   window.renderTradeLogsTable = function(){
