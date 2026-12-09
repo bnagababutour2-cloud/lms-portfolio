@@ -1351,6 +1351,7 @@ def _load_all_client_financial_details():
 # ============================================================
 OTP_PILOT_SUPERVISORS = {
     "1304": "l.laxmanarao@lmspl.com",
+    "admin": "bnagababu@lmspl.com",
 }
 
 OTP_PILOT_MOBILES = {
@@ -1426,7 +1427,8 @@ def _send_pilot_otp_mobile(supervisor_id, otp_code):
     Supports Fast2SMS, MSG91, a custom SMS webhook URL, or Telegram bot so whichever
     SMS/mobile provider is configured on Render delivers the identical OTP code.
     """
-    mobile = (OTP_PILOT_MOBILES.get(supervisor_id) or "").strip() if supervisor_id == "1304" else ""
+    sup_key = str(supervisor_id or "").strip().lower()
+    mobile = (OTP_PILOT_MOBILES.get(supervisor_id) or "").strip() if sup_key in ("1304", "admin") else ""
     tg_cfg = OTP_PILOT_TELEGRAM.get(supervisor_id) or {}
     bot_token = (
         tg_cfg.get("bot_token")
@@ -1533,7 +1535,7 @@ def _send_pilot_otp_mobile(supervisor_id, otp_code):
     return sent_channels
 
 
-def _issue_supervisor_2fa_challenge(supervisor_id, recipient_email):
+def _issue_supervisor_2fa_challenge(supervisor_id, recipient_email=""):
     import secrets
     from datetime import timezone
 
@@ -1541,6 +1543,7 @@ def _issue_supervisor_2fa_challenge(supervisor_id, recipient_email):
     challenge_id = secrets.token_urlsafe(24)
     expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
     account_key = f"supervisory:{supervisor_id}"
+    target_label = f"email:{recipient_email}" if recipient_email else "telegram:-1004227594184"
 
     # Mark any previous unused challenges for this account as used
     try:
@@ -1550,18 +1553,21 @@ def _issue_supervisor_2fa_challenge(supervisor_id, recipient_email):
 
     supabase.table("admin_otp_codes").insert({
         "account_key": account_key,
-        "phone": f"email:{recipient_email}",
+        "phone": target_label,
         "otp_hash": _hash_otp_code(challenge_id, otp_code),
         "attempts": 0,
         "expires_at": expires_at,
         "used": False,
     }).execute()
 
-    _send_pilot_otp_email(recipient_email, supervisor_id, otp_code)
-    try:
+    if recipient_email:
+        _send_pilot_otp_email(recipient_email, supervisor_id, otp_code)
+        try:
+            _send_pilot_otp_mobile(supervisor_id, otp_code)
+        except Exception as mob_exc:
+            print(f"[2FA MOBILE] Non-blocking mobile OTP error for {supervisor_id}: {mob_exc}")
+    else:
         _send_pilot_otp_mobile(supervisor_id, otp_code)
-    except Exception as mob_exc:
-        print(f"[2FA MOBILE] Non-blocking mobile OTP error for {supervisor_id}: {mob_exc}")
     return challenge_id
 
 
@@ -1623,27 +1629,6 @@ def _verify_supervisor_2fa_otp(supervisor_id, challenge_id, otp_input):
     return True, "Verified"
 
 
-def _admin_totp_secret():
-    return (os.environ.get("ADMIN_TOTP_SECRET") or "").strip().replace(" ", "").upper()
-
-
-def _verify_admin_totp_otp(otp_input):
-    secret = _admin_totp_secret()
-    if not secret:
-        return True, "Verified"
-    code = str(otp_input or "").strip()
-    if not code.isdigit() or len(code) != 6:
-        return False, "Please enter the 6-digit code from Google Authenticator."
-    try:
-        import pyotp
-        totp = pyotp.TOTP(secret)
-        if totp.verify(code, valid_window=1):
-            return True, "Verified"
-        return False, "Invalid or expired Google Authenticator code."
-    except Exception as exc:
-        return False, f"Authenticator verification error: {exc}"
-
-
 def _mask_email_address(email_addr):
     if "@" not in email_addr:
         return email_addr
@@ -1665,28 +1650,28 @@ def login():
         return render_template("index.html", error="Please enter ID and Password.")
 
     # Main Admin is a local application account and is checked first.
-    # This keeps Main Admin login independent of the clients table.
+    # Sends the same 6-digit OTP to bnagababu@lmspl.com and Telegram (-1004227594184).
     if user_id.lower() == MAIN_ADMIN_ID.lower() and password == MAIN_ADMIN_PASSWORD:
-        if _admin_totp_secret():
-            import secrets
-            session.clear()
-            session["pending_2fa_supervisor_id"] = MAIN_ADMIN_ID
-            session["pending_2fa_supervisor_name"] = MAIN_ADMIN_ACCOUNT["name"]
-            session["pending_2fa_challenge_id"] = secrets.token_urlsafe(16)
-            session["pending_2fa_email"] = "Google Authenticator App"
-            session["pending_2fa_is_main_admin"] = True
-            session["pending_2fa_mode"] = "totp"
-            return render_template(
-                "index.html",
-                otp_required=True,
-                otp_userid=MAIN_ADMIN_ID,
-                otp_email="Google Authenticator App",
-            )
+        admin_email = OTP_PILOT_SUPERVISORS.get(MAIN_ADMIN_ID, "bnagababu@lmspl.com")
+        if supabase is None:
+            return render_template("index.html", error=supabase_config_error)
+        try:
+            challenge_id = _issue_supervisor_2fa_challenge(MAIN_ADMIN_ID, admin_email)
+        except Exception as exc:
+            return render_template("index.html", error=f"Could not send 2FA OTP: {exc}")
         session.clear()
-        session["supervisor_id"] = MAIN_ADMIN_ID
-        session["supervisor_name"] = MAIN_ADMIN_ACCOUNT["name"]
-        session["is_main_admin"] = True
-        return redirect(url_for("admin_portfolio"))
+        session["pending_2fa_supervisor_id"] = MAIN_ADMIN_ID
+        session["pending_2fa_supervisor_name"] = MAIN_ADMIN_ACCOUNT["name"]
+        session["pending_2fa_challenge_id"] = challenge_id
+        session["pending_2fa_email"] = _mask_email_address(admin_email)
+        session["pending_2fa_is_main_admin"] = True
+        session["pending_2fa_mode"] = "email_and_telegram"
+        return render_template(
+            "index.html",
+            otp_required=True,
+            otp_userid=MAIN_ADMIN_ID,
+            otp_email=session["pending_2fa_email"],
+        )
 
     # Supervisor/Admin login.
     supervisor = _get_supervisor(user_id)
@@ -1730,17 +1715,39 @@ def verify_2fa():
         session.clear()
         return render_template("index.html", error="2FA session expired. Please log in again.")
 
-    is_totp = (session.get("pending_2fa_mode") == "totp") or (pending_sup_id.lower() == MAIN_ADMIN_ID.lower())
+    is_main_admin_flow = bool(session.get("pending_2fa_is_main_admin")) or (pending_sup_id.lower() == MAIN_ADMIN_ID.lower())
     action = (request.form.get("action") or "verify").strip().lower()
     if action == "resend":
-        if is_totp:
-            return render_template(
-                "index.html",
-                otp_required=True,
-                otp_userid=pending_sup_id,
-                otp_email=masked_email or "Google Authenticator App",
-                otp_info="Open Google Authenticator on your mobile phone and enter the current 6-digit code.",
-            )
+        if is_main_admin_flow:
+            admin_email = OTP_PILOT_SUPERVISORS.get(MAIN_ADMIN_ID, "bnagababu@lmspl.com")
+            display_target = masked_email or _mask_email_address(admin_email)
+            if supabase is None:
+                return render_template(
+                    "index.html",
+                    otp_required=True,
+                    otp_userid=pending_sup_id,
+                    otp_email=display_target,
+                    error=supabase_config_error,
+                )
+            try:
+                new_challenge_id = _issue_supervisor_2fa_challenge(MAIN_ADMIN_ID, admin_email)
+                session["pending_2fa_challenge_id"] = new_challenge_id
+                return render_template(
+                    "index.html",
+                    otp_required=True,
+                    otp_userid=pending_sup_id,
+                    otp_email=display_target,
+                    otp_info="A new 6-digit OTP has been sent to your email and Telegram channel.",
+                )
+            except Exception as exc:
+                return render_template(
+                    "index.html",
+                    otp_required=True,
+                    otp_userid=pending_sup_id,
+                    otp_email=display_target,
+                    error=f"Could not resend OTP: {exc}",
+                )
+
         pilot_email = OTP_PILOT_SUPERVISORS.get(pending_sup_id)
         if not pilot_email:
             session.clear()
@@ -1771,31 +1778,28 @@ def verify_2fa():
             otp_required=True,
             otp_userid=pending_sup_id,
             otp_email=masked_email,
-            error="Please enter the 6-digit numeric OTP sent to your email.",
+            error="Please enter the 6-digit numeric OTP.",
         )
 
-    if is_totp:
-        ok, msg = _verify_admin_totp_otp(otp_code)
-    else:
-        if supabase is None:
-            return render_template(
-                "index.html",
-                otp_required=True,
-                otp_userid=pending_sup_id,
-                otp_email=masked_email,
-                error=supabase_config_error,
-            )
+    if supabase is None:
+        return render_template(
+            "index.html",
+            otp_required=True,
+            otp_userid=pending_sup_id,
+            otp_email=masked_email,
+            error=supabase_config_error,
+        )
 
-        try:
-            ok, msg = _verify_supervisor_2fa_otp(pending_sup_id, challenge_id, otp_code)
-        except Exception as exc:
-            return render_template(
+    try:
+        ok, msg = _verify_supervisor_2fa_otp(pending_sup_id, challenge_id, otp_code)
+    except Exception as exc:
+        return render_template(
             "index.html",
             otp_required=True,
             otp_userid=pending_sup_id,
             otp_email=masked_email,
             error=f"OTP verification error: {exc}",
-            )
+        )
 
     if not ok:
         if "log in again" in msg.lower():
@@ -1809,11 +1813,10 @@ def verify_2fa():
             error=msg,
         )
 
-    was_main_admin = bool(session.get("pending_2fa_is_main_admin")) or (pending_sup_id.lower() == MAIN_ADMIN_ID.lower())
     session.clear()
     session["supervisor_id"] = pending_sup_id
     session["supervisor_name"] = pending_sup_name
-    session["is_main_admin"] = was_main_admin
+    session["is_main_admin"] = is_main_admin_flow
     return redirect(url_for("admin_portfolio"))
 
     if supabase is None:
