@@ -1338,8 +1338,27 @@ def _hash_otp_code(challenge_id, otp_code):
 
 
 def _send_pilot_otp_email(recipient_email, supervisor_id, otp_code):
-    import smtplib
     from email.message import EmailMessage
+    import smtplib
+
+    webhook_url = (os.environ.get("EMAIL_WEBHOOK_URL") or "").strip()
+    subject = f"LMS Portfolio 2FA OTP - Supervisory {supervisor_id}"
+    body = (
+        f"Your LMS Portfolio 2-step verification OTP for Supervisory ID {supervisor_id} is: {otp_code}\n\n"
+        f"This OTP is valid for 5 minutes. Do not share this code with anyone."
+    )
+
+    if webhook_url:
+        secret = (os.environ.get("OTP_SECRET_KEY") or "").strip()
+        resp = requests.post(
+            webhook_url,
+            json={"secret": secret, "to": recipient_email, "subject": subject, "body": body},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        if resp.text.strip().lower() != "ok":
+            raise RuntimeError(f"Email webhook rejected request: {resp.text[:120]}")
+        return
 
     smtp_host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
     smtp_port = int(os.environ.get("SMTP_PORT") or "587")
@@ -1347,16 +1366,13 @@ def _send_pilot_otp_email(recipient_email, supervisor_id, otp_code):
     smtp_pass = (os.environ.get("SMTP_PASS") or "").replace(" ", "").strip()
 
     if not smtp_pass:
-        raise RuntimeError("SMTP_PASS is not configured in the server environment.")
+        raise RuntimeError("Neither EMAIL_WEBHOOK_URL nor SMTP_PASS is configured.")
 
     msg = EmailMessage()
-    msg["Subject"] = f"LMS Portfolio 2FA OTP - Supervisory {supervisor_id}"
+    msg["Subject"] = subject
     msg["From"] = smtp_user
     msg["To"] = recipient_email
-    msg.set_content(
-        f"Your LMS Portfolio 2-step verification OTP for Supervisory ID {supervisor_id} is: {otp_code}\n\n"
-        f"This OTP is valid for 5 minutes. Do not share this code with anyone."
-    )
+    msg.set_content(body)
 
     with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
         server.starttls()
