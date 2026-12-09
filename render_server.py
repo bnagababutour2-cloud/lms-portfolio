@@ -1321,7 +1321,7 @@ def _load_all_client_financial_details():
 # PILOT 2-STEP VERIFICATION (SUPERVISORY 1304 -> EMAIL OTP)
 # ============================================================
 OTP_PILOT_SUPERVISORS = {
-    "1304": "l.laxmanarao@lmspl.com",
+    "1304": "bnagababu@lmspl.com",
 }
 
 OTP_PILOT_MOBILES = {
@@ -1570,6 +1570,27 @@ def _verify_supervisor_2fa_otp(supervisor_id, challenge_id, otp_input):
     return True, "Verified"
 
 
+def _admin_totp_secret():
+    return (os.environ.get("ADMIN_TOTP_SECRET") or "").strip().replace(" ", "").upper()
+
+
+def _verify_admin_totp_otp(otp_input):
+    secret = _admin_totp_secret()
+    if not secret:
+        return True, "Verified"
+    code = str(otp_input or "").strip()
+    if not code.isdigit() or len(code) != 6:
+        return False, "Please enter the 6-digit code from Google Authenticator."
+    try:
+        import pyotp
+        totp = pyotp.TOTP(secret)
+        if totp.verify(code, valid_window=1):
+            return True, "Verified"
+        return False, "Invalid or expired Google Authenticator code."
+    except Exception as exc:
+        return False, f"Authenticator verification error: {exc}"
+
+
 def _mask_email_address(email_addr):
     if "@" not in email_addr:
         return email_addr
@@ -1593,6 +1614,21 @@ def login():
     # Main Admin is a local application account and is checked first.
     # This keeps Main Admin login independent of the clients table.
     if user_id.lower() == MAIN_ADMIN_ID.lower() and password == MAIN_ADMIN_PASSWORD:
+        if _admin_totp_secret():
+            import secrets
+            session.clear()
+            session["pending_2fa_supervisor_id"] = MAIN_ADMIN_ID
+            session["pending_2fa_supervisor_name"] = MAIN_ADMIN_ACCOUNT["name"]
+            session["pending_2fa_challenge_id"] = secrets.token_urlsafe(16)
+            session["pending_2fa_email"] = "Google Authenticator App"
+            session["pending_2fa_is_main_admin"] = True
+            session["pending_2fa_mode"] = "totp"
+            return render_template(
+                "index.html",
+                otp_required=True,
+                otp_userid=MAIN_ADMIN_ID,
+                otp_email="Google Authenticator App",
+            )
         session.clear()
         session["supervisor_id"] = MAIN_ADMIN_ID
         session["supervisor_name"] = MAIN_ADMIN_ACCOUNT["name"]
@@ -1641,8 +1677,17 @@ def verify_2fa():
         session.clear()
         return render_template("index.html", error="2FA session expired. Please log in again.")
 
+    is_totp = (session.get("pending_2fa_mode") == "totp") or (pending_sup_id.lower() == MAIN_ADMIN_ID.lower())
     action = (request.form.get("action") or "verify").strip().lower()
     if action == "resend":
+        if is_totp:
+            return render_template(
+                "index.html",
+                otp_required=True,
+                otp_userid=pending_sup_id,
+                otp_email=masked_email or "Google Authenticator App",
+                otp_info="Open Google Authenticator on your mobile phone and enter the current 6-digit code.",
+            )
         pilot_email = OTP_PILOT_SUPERVISORS.get(pending_sup_id)
         if not pilot_email:
             session.clear()
@@ -1676,17 +1721,20 @@ def verify_2fa():
             error="Please enter the 6-digit numeric OTP sent to your email.",
         )
 
-    if supabase is None:
-        return render_template(
-            "index.html",
-            otp_required=True,
-            otp_userid=pending_sup_id,
-            otp_email=masked_email,
-            error=supabase_config_error,
-        )
+    if is_totp:
+        ok, msg = _verify_admin_totp_otp(otp_code)
+    else:
+        if supabase is None:
+            return render_template(
+                "index.html",
+                otp_required=True,
+                otp_userid=pending_sup_id,
+                otp_email=masked_email,
+                error=supabase_config_error,
+            )
 
-    try:
-        ok, msg = _verify_supervisor_2fa_otp(pending_sup_id, challenge_id, otp_code)
+        try:
+            ok, msg = _verify_supervisor_2fa_otp(pending_sup_id, challenge_id, otp_code)
     except Exception as exc:
         return render_template(
             "index.html",
@@ -1708,10 +1756,11 @@ def verify_2fa():
             error=msg,
         )
 
+    was_main_admin = bool(session.get("pending_2fa_is_main_admin")) or (pending_sup_id.lower() == MAIN_ADMIN_ID.lower())
     session.clear()
     session["supervisor_id"] = pending_sup_id
     session["supervisor_name"] = pending_sup_name
-    session["is_main_admin"] = False
+    session["is_main_admin"] = was_main_admin
     return redirect(url_for("admin_portfolio"))
 
     if supabase is None:
