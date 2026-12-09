@@ -1428,8 +1428,22 @@ def _send_pilot_otp_mobile(supervisor_id, otp_code):
     """
     mobile = (OTP_PILOT_MOBILES.get(supervisor_id) or "").strip() if supervisor_id == "1304" else ""
     tg_cfg = OTP_PILOT_TELEGRAM.get(supervisor_id) or {}
-    bot_token = (tg_cfg.get("bot_token") or os.environ.get("OTP_TELEGRAM_BOT_TOKEN") or "").strip()
-    chat_id = (tg_cfg.get("chat_id") or os.environ.get("OTP_TELEGRAM_CHAT_ID") or "").strip()
+    bot_token = (
+        tg_cfg.get("bot_token")
+        or os.environ.get("OTP_TELEGRAM_BOT_TOKEN")
+        or os.environ.get("TELEGRAM_BOT_TOKEN")
+        or ""
+    ).strip()
+    chat_ids = []
+    for candidate_id in (
+        tg_cfg.get("chat_id"),
+        os.environ.get("OTP_TELEGRAM_CHAT_ID"),
+        os.environ.get("TELEGRAM_CHANNEL_ID"),
+        "-1004227594184",
+    ):
+        cid_clean = str(candidate_id or "").strip()
+        if cid_clean and cid_clean not in chat_ids:
+            chat_ids.append(cid_clean)
     sms_webhook = (os.environ.get("SMS_WEBHOOK_URL") or "").strip()
     fast2sms_key = (os.environ.get("FAST2SMS_API_KEY") or "").strip()
     msg91_auth_key = (os.environ.get("MSG91_AUTH_KEY") or "").strip()
@@ -1490,21 +1504,31 @@ def _send_pilot_otp_mobile(supervisor_id, otp_code):
             r.raise_for_status()
             sent_channels.append("msg91")
 
-    if bot_token and chat_id:
+    if bot_token and chat_ids:
         tg_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-        tg_resp = requests.post(
-            tg_url,
-            json={
-                "chat_id": chat_id,
-                "text": (
-                    f"LMS Portfolio 2FA OTP (Supervisory {supervisor_id}): {otp_code}\n"
-                    f"Mobile: {clean_mobile or 'N/A'} | Valid for 5 minutes."
-                ),
-            },
-            timeout=12,
-        )
-        tg_resp.raise_for_status()
-        sent_channels.append("telegram")
+        tg_delivered = 0
+        tg_errors = []
+        for target_chat_id in chat_ids:
+            try:
+                tg_resp = requests.post(
+                    tg_url,
+                    json={
+                        "chat_id": target_chat_id,
+                        "text": (
+                            f"LMS Portfolio 2FA OTP (Supervisory {supervisor_id}): {otp_code}\n"
+                            f"Mobile: {clean_mobile or 'N/A'} | Valid for 5 minutes."
+                        ),
+                    },
+                    timeout=12,
+                )
+                tg_resp.raise_for_status()
+                tg_delivered += 1
+            except Exception as tg_exc:
+                tg_errors.append(f"{target_chat_id}: {tg_exc}")
+        if tg_delivered > 0:
+            sent_channels.append("telegram")
+        elif tg_errors:
+            raise RuntimeError("; ".join(tg_errors))
 
     return sent_channels
 
