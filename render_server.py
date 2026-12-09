@@ -853,14 +853,14 @@ class _PostgresQuery:
         except ImportError as exc:
             raise RuntimeError("psycopg2-binary is required for DATABASE_URL mode") from exc
 
-        allowed_tables = {"clients", "holdings", "trade_logs", "client_financial_details", "aging", "aging_90days", "admin_otp_codes"}
+        allowed_tables = {"clients", "holdings", "trade_logs", "client_financial_details", "aging", "aging_90days"}
         if self.table not in allowed_tables:
             raise RuntimeError(f"Unsupported table: {self.table}")
 
         pool = _get_postgres_connection_pool(self.db_url)
-
-        def _run_once(conn):
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        con = pool.getconn()
+        try:
+            with con.cursor(cursor_factory=RealDictCursor) as cur:
                 if self._op == "select":
                     sql = f"SELECT {self._columns} FROM \"{self.table}\"" + self._where_sql()
                     if self._order_by:
@@ -888,7 +888,7 @@ class _PostgresQuery:
                     values = [tuple(r.get(c) for c in columns) for r in rows]
                     execute_values(cur, sql, values)
                     data = [dict(r) for r in cur.fetchall()]
-                    conn.commit()
+                    con.commit()
                     return _DBResponse(data)
 
                 if self._op == "update":
@@ -903,55 +903,26 @@ class _PostgresQuery:
                     params.extend(self._params)
                     cur.execute(sql, params)
                     data = [dict(r) for r in cur.fetchall()]
-                    conn.commit()
+                    con.commit()
                     return _DBResponse(data)
 
                 if self._op == "delete":
                     sql = f'DELETE FROM "{self.table}"' + self._where_sql() + " RETURNING *"
                     cur.execute(sql, list(self._params))
                     data = [dict(r) for r in cur.fetchall()]
-                    conn.commit()
+                    con.commit()
                     return _DBResponse(data)
 
                 raise RuntimeError(f"Unsupported operation: {self._op}")
-
-        con = pool.getconn()
-        discard_con = False
-        try:
-            return _run_once(con)
-        except psycopg2.OperationalError:
-            discard_con = True
+        finally:
+            # Ensure no open/failed transaction is retained by the pool.
             try:
-                con.close()
+                con.rollback()
             except Exception:
                 pass
-            pool.putconn(con, close=True)
-            con = pool.getconn()
-            discard_con = False
-            try:
-                return _run_once(con)
-            except Exception:
-                discard_con = True
-                raise
-        finally:
-            if discard_con:
-                try:
-                    con.close()
-                except Exception:
-                    pass
-                try:
-                    pool.putconn(con, close=True)
-                except Exception:
-                    pass
-            else:
-                try:
-                    con.rollback()
-                except Exception:
-                    pass
-                try:
-                    pool.putconn(con)
-                except Exception:
-                    pass
+            # Return the connection to the bounded pool instead of opening and
+            # closing a new session for every small query.
+            pool.putconn(con)
 
 
 class _PostgresClient:
@@ -1345,301 +1316,6 @@ def _load_all_client_financial_details():
     return rows_db
 
 
-
-# ============================================================
-# PILOT 2-STEP VERIFICATION (SUPERVISORY 1304 -> EMAIL OTP)
-# ============================================================
-OTP_PILOT_SUPERVISORS = {
-    "1304": "l.laxmanarao@lmspl.com",
-    "admin": "bnagababu@lmspl.com",
-}
-
-OTP_PILOT_MOBILES = {
-    "1304": "9848181109",
-}
-
-OTP_PILOT_TELEGRAM = {
-    "1304": {
-        "bot_token": (os.environ.get("OTP_TELEGRAM_BOT_TOKEN") or "").strip(),
-        "chat_id": (os.environ.get("OTP_TELEGRAM_CHAT_ID") or "").strip(),
-    }
-}
-
-
-def _otp_secret_bytes():
-    secret = (os.environ.get("OTP_SECRET_KEY") or app.secret_key or "lms-2fa-pilot-secret").strip()
-    return secret.encode("utf-8")
-
-
-def _hash_otp_code(challenge_id, otp_code):
-    import hashlib
-    import hmac
-    msg = f"{challenge_id}:{otp_code}".encode("utf-8")
-    return hmac.new(_otp_secret_bytes(), msg, hashlib.sha256).hexdigest()
-
-
-def _send_pilot_otp_email(recipient_email, supervisor_id, otp_code):
-    from email.message import EmailMessage
-    import smtplib
-
-    webhook_url = (os.environ.get("EMAIL_WEBHOOK_URL") or "").strip()
-    subject = f"LMS Portfolio 2FA OTP - Supervisory {supervisor_id}"
-    body = (
-        f"Your LMS Portfolio 2-step verification OTP for Supervisory ID {supervisor_id} is: {otp_code}\n\n"
-        f"This OTP is valid for 5 minutes. Do not share this code with anyone."
-    )
-
-    if webhook_url:
-        secret = (os.environ.get("OTP_SECRET_KEY") or "").strip()
-        resp = requests.post(
-            webhook_url,
-            json={"secret": secret, "to": recipient_email, "subject": subject, "body": body},
-            timeout=15,
-        )
-        resp.raise_for_status()
-        if resp.text.strip().lower() != "ok":
-            raise RuntimeError(f"Email webhook rejected request: {resp.text[:120]}")
-        return
-
-    smtp_host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
-    smtp_port = int(os.environ.get("SMTP_PORT") or "587")
-    smtp_user = (os.environ.get("SMTP_USER") or "bnagababutour2@gmail.com").strip()
-    smtp_pass = (os.environ.get("SMTP_PASS") or "").replace(" ", "").strip()
-
-    if not smtp_pass:
-        raise RuntimeError("Neither EMAIL_WEBHOOK_URL nor SMTP_PASS is configured.")
-
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = smtp_user
-    msg["To"] = recipient_email
-    msg.set_content(body)
-
-    with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
-        server.starttls()
-        server.login(smtp_user, smtp_pass)
-        server.send_message(msg)
-
-
-def _send_pilot_otp_mobile(supervisor_id, otp_code):
-    """Send the exact same 6-digit OTP to mobile via SMS gateway / webhook / Telegram.
-
-    Supports Fast2SMS, MSG91, a custom SMS webhook URL, or Telegram bot so whichever
-    SMS/mobile provider is configured on Render delivers the identical OTP code.
-    """
-    sup_key = str(supervisor_id or "").strip().lower()
-    mobile = (OTP_PILOT_MOBILES.get(supervisor_id) or "").strip() if sup_key in ("1304", "admin") else ""
-    tg_cfg = OTP_PILOT_TELEGRAM.get(supervisor_id) or {}
-    bot_token = (
-        tg_cfg.get("bot_token")
-        or os.environ.get("OTP_TELEGRAM_BOT_TOKEN")
-        or os.environ.get("TELEGRAM_BOT_TOKEN")
-        or ""
-    ).strip()
-    chat_ids = []
-    for candidate_id in (
-        tg_cfg.get("chat_id"),
-        os.environ.get("OTP_TELEGRAM_CHAT_ID"),
-        os.environ.get("TELEGRAM_CHANNEL_ID"),
-        "-1004227594184",
-    ):
-        cid_clean = str(candidate_id or "").strip()
-        if cid_clean and cid_clean not in chat_ids:
-            chat_ids.append(cid_clean)
-    sms_webhook = (os.environ.get("SMS_WEBHOOK_URL") or "").strip()
-    fast2sms_key = (os.environ.get("FAST2SMS_API_KEY") or "").strip()
-    msg91_auth_key = (os.environ.get("MSG91_AUTH_KEY") or "").strip()
-    msg91_template_id = (os.environ.get("MSG91_TEMPLATE_ID") or "").strip()
-
-    sent_channels = []
-    clean_mobile = ""
-    if mobile:
-        clean_mobile = re.sub(r"\D", "", mobile)
-        if clean_mobile.startswith("91") and len(clean_mobile) == 12:
-            clean_mobile = clean_mobile[2:]
-
-    if clean_mobile:
-        if sms_webhook:
-            r = requests.post(
-                sms_webhook,
-                json={
-                    "secret": (os.environ.get("OTP_SECRET_KEY") or "").strip(),
-                    "mobile": clean_mobile,
-                    "phone": f"91{clean_mobile}",
-                    "supervisor_id": supervisor_id,
-                    "otp": otp_code,
-                    "message": f"Your LMS Portfolio OTP for {supervisor_id} is {otp_code}. Valid for 5 minutes.",
-                },
-                timeout=12,
-            )
-            r.raise_for_status()
-            sent_channels.append("sms_webhook")
-        elif fast2sms_key and len(clean_mobile) == 10:
-            sender_id = (os.environ.get("FAST2SMS_SENDER_ID") or "").strip()
-            msg_id = (os.environ.get("FAST2SMS_MESSAGE_ID") or "").strip()
-            params = {
-                "authorization": fast2sms_key,
-                "route": "dlt" if (sender_id and msg_id) else "q",
-                "numbers": clean_mobile,
-                "flash": 0,
-            }
-            if sender_id and msg_id:
-                params["sender_id"] = sender_id
-                params["message"] = msg_id
-                params["variables_values"] = f"{otp_code}|"
-            else:
-                params["message"] = f"Your LMS Portfolio OTP for {supervisor_id} is {otp_code}. Valid for 5 minutes."
-            r = requests.get("https://www.fast2sms.com/dev/bulkV2", params=params, timeout=12)
-            r.raise_for_status()
-            sent_channels.append("fast2sms")
-        elif msg91_auth_key and msg91_template_id and len(clean_mobile) == 10:
-            r = requests.post(
-                "https://control.msg91.com/api/v5/otp",
-                headers={"authkey": msg91_auth_key, "Content-Type": "application/json"},
-                json={
-                    "template_id": msg91_template_id,
-                    "mobile": f"91{clean_mobile}",
-                    "otp": otp_code,
-                },
-                timeout=12,
-            )
-            r.raise_for_status()
-            sent_channels.append("msg91")
-
-    if bot_token and chat_ids:
-        tg_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-        tg_delivered = 0
-        tg_errors = []
-        for target_chat_id in chat_ids:
-            try:
-                tg_resp = requests.post(
-                    tg_url,
-                    json={
-                        "chat_id": target_chat_id,
-                        "text": (
-                            f"LMS Portfolio 2FA OTP (Supervisory {supervisor_id}): {otp_code}\n"
-                            f"Mobile: {clean_mobile or 'N/A'} | Valid for 5 minutes."
-                        ),
-                    },
-                    timeout=12,
-                )
-                tg_resp.raise_for_status()
-                tg_delivered += 1
-            except Exception as tg_exc:
-                tg_errors.append(f"{target_chat_id}: {tg_exc}")
-        if tg_delivered > 0:
-            sent_channels.append("telegram")
-        elif tg_errors:
-            raise RuntimeError("; ".join(tg_errors))
-
-    return sent_channels
-
-
-def _issue_supervisor_2fa_challenge(supervisor_id, recipient_email=""):
-    import secrets
-    from datetime import timezone
-
-    otp_code = f"{secrets.randbelow(1000000):06d}"
-    challenge_id = secrets.token_urlsafe(24)
-    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
-    account_key = f"supervisory:{supervisor_id}"
-    target_label = f"email:{recipient_email}" if recipient_email else "telegram:-1004227594184"
-
-    # Mark any previous unused challenges for this account as used
-    try:
-        supabase.table("admin_otp_codes").update({"used": True}).eq("account_key", account_key).eq("used", False).execute()
-    except Exception:
-        pass
-
-    supabase.table("admin_otp_codes").insert({
-        "account_key": account_key,
-        "phone": target_label,
-        "otp_hash": _hash_otp_code(challenge_id, otp_code),
-        "attempts": 0,
-        "expires_at": expires_at,
-        "used": False,
-    }).execute()
-
-    if recipient_email:
-        _send_pilot_otp_email(recipient_email, supervisor_id, otp_code)
-        try:
-            _send_pilot_otp_mobile(supervisor_id, otp_code)
-        except Exception as mob_exc:
-            print(f"[2FA MOBILE] Non-blocking mobile OTP error for {supervisor_id}: {mob_exc}")
-    else:
-        _send_pilot_otp_mobile(supervisor_id, otp_code)
-    return challenge_id
-
-
-def _verify_supervisor_2fa_otp(supervisor_id, challenge_id, otp_input):
-    import hmac
-    from datetime import timezone
-
-    account_key = f"supervisory:{supervisor_id}"
-    res = (
-        supabase.table("admin_otp_codes")
-        .select("*")
-        .eq("account_key", account_key)
-        .eq("used", False)
-        .order("id", desc=True)
-        .limit(1)
-        .execute()
-    )
-    rows = res.data or []
-    if not rows:
-        return False, "No active OTP request found. Please log in again."
-
-    record = rows[0]
-    row_id = record.get("id")
-    attempts = int(record.get("attempts") or 0)
-    if attempts >= 5:
-        supabase.table("admin_otp_codes").update({"used": True}).eq("id", row_id).execute()
-        return False, "Maximum OTP attempts exceeded. Please log in again."
-
-    exp_raw = record.get("expires_at")
-    exp_dt = None
-    if isinstance(exp_raw, datetime):
-        exp_dt = exp_raw if exp_raw.tzinfo else exp_raw.replace(tzinfo=timezone.utc)
-    elif exp_raw:
-        try:
-            exp_dt = datetime.fromisoformat(str(exp_raw).replace("Z", "+00:00"))
-            if exp_dt.tzinfo is None:
-                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
-        except Exception:
-            exp_dt = None
-
-    if exp_dt and datetime.now(timezone.utc) > exp_dt:
-        supabase.table("admin_otp_codes").update({"used": True}).eq("id", row_id).execute()
-        return False, "OTP has expired (5 minutes). Please log in again."
-
-    expected_hash = str(record.get("otp_hash") or "")
-    provided_hash = _hash_otp_code(challenge_id, str(otp_input or "").strip())
-    if not expected_hash or not hmac.compare_digest(expected_hash, provided_hash):
-        new_attempts = attempts + 1
-        supabase.table("admin_otp_codes").update({
-            "attempts": new_attempts,
-            "used": new_attempts >= 5,
-        }).eq("id", row_id).execute()
-        remaining = max(0, 5 - new_attempts)
-        if remaining == 0:
-            return False, "Invalid OTP. Maximum attempts reached; please log in again."
-        return False, f"Invalid OTP. {remaining} attempt(s) remaining."
-
-    supabase.table("admin_otp_codes").update({"used": True}).eq("id", row_id).execute()
-    return True, "Verified"
-
-
-def _mask_email_address(email_addr):
-    if "@" not in email_addr:
-        return email_addr
-    local, domain = email_addr.split("@", 1)
-    if len(local) <= 2:
-        masked_local = local[0] + "***"
-    else:
-        masked_local = local[:2] + "*" * (len(local) - 2)
-    return f"{masked_local}@{domain}"
-
-
 @app.route("/", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
@@ -1650,174 +1326,22 @@ def login():
         return render_template("index.html", error="Please enter ID and Password.")
 
     # Main Admin is a local application account and is checked first.
-    # Sends the same 6-digit OTP to bnagababu@lmspl.com and Telegram (-1004227594184).
+    # This keeps Main Admin login independent of the clients table.
     if user_id.lower() == MAIN_ADMIN_ID.lower() and password == MAIN_ADMIN_PASSWORD:
-        admin_email = OTP_PILOT_SUPERVISORS.get(MAIN_ADMIN_ID, "bnagababu@lmspl.com")
-        if supabase is None:
-            return render_template("index.html", error=supabase_config_error)
-        try:
-            challenge_id = _issue_supervisor_2fa_challenge(MAIN_ADMIN_ID, admin_email)
-        except Exception as exc:
-            return render_template("index.html", error=f"Could not send 2FA OTP: {exc}")
         session.clear()
-        session["pending_2fa_supervisor_id"] = MAIN_ADMIN_ID
-        session["pending_2fa_supervisor_name"] = MAIN_ADMIN_ACCOUNT["name"]
-        session["pending_2fa_challenge_id"] = challenge_id
-        session["pending_2fa_email"] = _mask_email_address(admin_email)
-        session["pending_2fa_is_main_admin"] = True
-        session["pending_2fa_mode"] = "email_and_telegram"
-        return render_template(
-            "index.html",
-            otp_required=True,
-            otp_userid=MAIN_ADMIN_ID,
-            otp_email=session["pending_2fa_email"],
-        )
+        session["supervisor_id"] = MAIN_ADMIN_ID
+        session["supervisor_name"] = MAIN_ADMIN_ACCOUNT["name"]
+        session["is_main_admin"] = True
+        return redirect(url_for("admin_portfolio"))
 
     # Supervisor/Admin login.
     supervisor = _get_supervisor(user_id)
     if supervisor and supervisor.get("password", "").lower() == password.lower():
-        canonical_sup_id = user_id.lower() if user_id.lower() in SUPERVISOR_ACCOUNTS else user_id
-        pilot_email = OTP_PILOT_SUPERVISORS.get(canonical_sup_id)
-        if pilot_email:
-            if supabase is None:
-                return render_template("index.html", error=supabase_config_error)
-            try:
-                challenge_id = _issue_supervisor_2fa_challenge(canonical_sup_id, pilot_email)
-            except Exception as exc:
-                return render_template("index.html", error=f"Could not send 2FA OTP email: {exc}")
-            session.clear()
-            session["pending_2fa_supervisor_id"] = canonical_sup_id
-            session["pending_2fa_supervisor_name"] = supervisor.get("name")
-            session["pending_2fa_challenge_id"] = challenge_id
-            session["pending_2fa_email"] = _mask_email_address(pilot_email)
-            return render_template(
-                "index.html",
-                otp_required=True,
-                otp_userid=canonical_sup_id,
-                otp_email=session["pending_2fa_email"],
-            )
-
         session.clear()
-        session["supervisor_id"] = canonical_sup_id
+        session["supervisor_id"] = user_id
         session["supervisor_name"] = supervisor.get("name")
         session["is_main_admin"] = False
         return redirect(url_for("admin_portfolio"))
-
-
-@app.route("/verify-2fa", methods=["POST"])
-def verify_2fa():
-    pending_sup_id = (session.get("pending_2fa_supervisor_id") or "").strip()
-    pending_sup_name = session.get("pending_2fa_supervisor_name") or ""
-    challenge_id = (session.get("pending_2fa_challenge_id") or "").strip()
-    masked_email = session.get("pending_2fa_email") or ""
-
-    if not pending_sup_id or not challenge_id:
-        session.clear()
-        return render_template("index.html", error="2FA session expired. Please log in again.")
-
-    is_main_admin_flow = bool(session.get("pending_2fa_is_main_admin")) or (pending_sup_id.lower() == MAIN_ADMIN_ID.lower())
-    action = (request.form.get("action") or "verify").strip().lower()
-    if action == "resend":
-        if is_main_admin_flow:
-            admin_email = OTP_PILOT_SUPERVISORS.get(MAIN_ADMIN_ID, "bnagababu@lmspl.com")
-            display_target = masked_email or _mask_email_address(admin_email)
-            if supabase is None:
-                return render_template(
-                    "index.html",
-                    otp_required=True,
-                    otp_userid=pending_sup_id,
-                    otp_email=display_target,
-                    error=supabase_config_error,
-                )
-            try:
-                new_challenge_id = _issue_supervisor_2fa_challenge(MAIN_ADMIN_ID, admin_email)
-                session["pending_2fa_challenge_id"] = new_challenge_id
-                return render_template(
-                    "index.html",
-                    otp_required=True,
-                    otp_userid=pending_sup_id,
-                    otp_email=display_target,
-                    otp_info="A new 6-digit OTP has been sent to your email and Telegram channel.",
-                )
-            except Exception as exc:
-                return render_template(
-                    "index.html",
-                    otp_required=True,
-                    otp_userid=pending_sup_id,
-                    otp_email=display_target,
-                    error=f"Could not resend OTP: {exc}",
-                )
-
-        pilot_email = OTP_PILOT_SUPERVISORS.get(pending_sup_id)
-        if not pilot_email:
-            session.clear()
-            return render_template("index.html", error="Invalid 2FA session.")
-        try:
-            new_challenge_id = _issue_supervisor_2fa_challenge(pending_sup_id, pilot_email)
-            session["pending_2fa_challenge_id"] = new_challenge_id
-            return render_template(
-                "index.html",
-                otp_required=True,
-                otp_userid=pending_sup_id,
-                otp_email=masked_email,
-                otp_info="A new 6-digit OTP has been sent to your registered email.",
-            )
-        except Exception as exc:
-            return render_template(
-                "index.html",
-                otp_required=True,
-                otp_userid=pending_sup_id,
-                otp_email=masked_email,
-                error=f"Could not resend OTP: {exc}",
-            )
-
-    otp_code = (request.form.get("otp") or "").strip()
-    if not otp_code or not otp_code.isdigit() or len(otp_code) != 6:
-        return render_template(
-            "index.html",
-            otp_required=True,
-            otp_userid=pending_sup_id,
-            otp_email=masked_email,
-            error="Please enter the 6-digit numeric OTP.",
-        )
-
-    if supabase is None:
-        return render_template(
-            "index.html",
-            otp_required=True,
-            otp_userid=pending_sup_id,
-            otp_email=masked_email,
-            error=supabase_config_error,
-        )
-
-    try:
-        ok, msg = _verify_supervisor_2fa_otp(pending_sup_id, challenge_id, otp_code)
-    except Exception as exc:
-        return render_template(
-            "index.html",
-            otp_required=True,
-            otp_userid=pending_sup_id,
-            otp_email=masked_email,
-            error=f"OTP verification error: {exc}",
-        )
-
-    if not ok:
-        if "log in again" in msg.lower():
-            session.clear()
-            return render_template("index.html", error=msg)
-        return render_template(
-            "index.html",
-            otp_required=True,
-            otp_userid=pending_sup_id,
-            otp_email=masked_email,
-            error=msg,
-        )
-
-    session.clear()
-    session["supervisor_id"] = pending_sup_id
-    session["supervisor_name"] = pending_sup_name
-    session["is_main_admin"] = is_main_admin_flow
-    return redirect(url_for("admin_portfolio"))
 
     if supabase is None:
         return render_template("index.html", error=supabase_config_error)
