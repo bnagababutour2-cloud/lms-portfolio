@@ -858,9 +858,9 @@ class _PostgresQuery:
             raise RuntimeError(f"Unsupported table: {self.table}")
 
         pool = _get_postgres_connection_pool(self.db_url)
-        con = pool.getconn()
-        try:
-            with con.cursor(cursor_factory=RealDictCursor) as cur:
+
+        def _run_once(conn):
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 if self._op == "select":
                     sql = f"SELECT {self._columns} FROM \"{self.table}\"" + self._where_sql()
                     if self._order_by:
@@ -888,7 +888,7 @@ class _PostgresQuery:
                     values = [tuple(r.get(c) for c in columns) for r in rows]
                     execute_values(cur, sql, values)
                     data = [dict(r) for r in cur.fetchall()]
-                    con.commit()
+                    conn.commit()
                     return _DBResponse(data)
 
                 if self._op == "update":
@@ -903,26 +903,55 @@ class _PostgresQuery:
                     params.extend(self._params)
                     cur.execute(sql, params)
                     data = [dict(r) for r in cur.fetchall()]
-                    con.commit()
+                    conn.commit()
                     return _DBResponse(data)
 
                 if self._op == "delete":
                     sql = f'DELETE FROM "{self.table}"' + self._where_sql() + " RETURNING *"
                     cur.execute(sql, list(self._params))
                     data = [dict(r) for r in cur.fetchall()]
-                    con.commit()
+                    conn.commit()
                     return _DBResponse(data)
 
                 raise RuntimeError(f"Unsupported operation: {self._op}")
-        finally:
-            # Ensure no open/failed transaction is retained by the pool.
+
+        con = pool.getconn()
+        discard_con = False
+        try:
+            return _run_once(con)
+        except psycopg2.OperationalError:
+            discard_con = True
             try:
-                con.rollback()
+                con.close()
             except Exception:
                 pass
-            # Return the connection to the bounded pool instead of opening and
-            # closing a new session for every small query.
-            pool.putconn(con)
+            pool.putconn(con, close=True)
+            con = pool.getconn()
+            discard_con = False
+            try:
+                return _run_once(con)
+            except Exception:
+                discard_con = True
+                raise
+        finally:
+            if discard_con:
+                try:
+                    con.close()
+                except Exception:
+                    pass
+                try:
+                    pool.putconn(con, close=True)
+                except Exception:
+                    pass
+            else:
+                try:
+                    con.rollback()
+                except Exception:
+                    pass
+                try:
+                    pool.putconn(con)
+                except Exception:
+                    pass
 
 
 class _PostgresClient:
@@ -1321,7 +1350,7 @@ def _load_all_client_financial_details():
 # PILOT 2-STEP VERIFICATION (SUPERVISORY 1304 -> EMAIL OTP)
 # ============================================================
 OTP_PILOT_SUPERVISORS = {
-    "1304": "bnagababu@lmspl.com",
+    "1304": "l.laxmanarao@lmspl.com",
 }
 
 OTP_PILOT_MOBILES = {
