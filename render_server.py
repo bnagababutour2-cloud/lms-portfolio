@@ -1735,14 +1735,14 @@ def verify_2fa():
 
         try:
             ok, msg = _verify_supervisor_2fa_otp(pending_sup_id, challenge_id, otp_code)
-    except Exception as exc:
-        return render_template(
+        except Exception as exc:
+            return render_template(
             "index.html",
             otp_required=True,
             otp_userid=pending_sup_id,
             otp_email=masked_email,
             error=f"OTP verification error: {exc}",
-        )
+            )
 
     if not ok:
         if "log in again" in msg.lower():
