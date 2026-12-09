@@ -853,7 +853,7 @@ class _PostgresQuery:
         except ImportError as exc:
             raise RuntimeError("psycopg2-binary is required for DATABASE_URL mode") from exc
 
-        allowed_tables = {"clients", "holdings", "trade_logs", "client_financial_details", "aging", "aging_90days"}
+        allowed_tables = {"clients", "holdings", "trade_logs", "client_financial_details", "aging", "aging_90days", "admin_otp_codes"}
         if self.table not in allowed_tables:
             raise RuntimeError(f"Unsupported table: {self.table}")
 
@@ -1316,6 +1316,151 @@ def _load_all_client_financial_details():
     return rows_db
 
 
+
+# ============================================================
+# PILOT 2-STEP VERIFICATION (SUPERVISORY 1304 -> EMAIL OTP)
+# ============================================================
+OTP_PILOT_SUPERVISORS = {
+    "1304": "bnagababu@lmspl.com",
+}
+
+
+def _otp_secret_bytes():
+    secret = (os.environ.get("OTP_SECRET_KEY") or app.secret_key or "lms-2fa-pilot-secret").strip()
+    return secret.encode("utf-8")
+
+
+def _hash_otp_code(challenge_id, otp_code):
+    import hashlib
+    import hmac
+    msg = f"{challenge_id}:{otp_code}".encode("utf-8")
+    return hmac.new(_otp_secret_bytes(), msg, hashlib.sha256).hexdigest()
+
+
+def _send_pilot_otp_email(recipient_email, supervisor_id, otp_code):
+    import smtplib
+    from email.message import EmailMessage
+
+    smtp_host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
+    smtp_port = int(os.environ.get("SMTP_PORT") or "587")
+    smtp_user = (os.environ.get("SMTP_USER") or "bnagababutour2@gmail.com").strip()
+    smtp_pass = (os.environ.get("SMTP_PASS") or "").replace(" ", "").strip()
+
+    if not smtp_pass:
+        raise RuntimeError("SMTP_PASS is not configured in the server environment.")
+
+    msg = EmailMessage()
+    msg["Subject"] = f"LMS Portfolio 2FA OTP - Supervisory {supervisor_id}"
+    msg["From"] = smtp_user
+    msg["To"] = recipient_email
+    msg.set_content(
+        f"Your LMS Portfolio 2-step verification OTP for Supervisory ID {supervisor_id} is: {otp_code}\n\n"
+        f"This OTP is valid for 5 minutes. Do not share this code with anyone."
+    )
+
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_pass)
+        server.send_message(msg)
+
+
+def _issue_supervisor_2fa_challenge(supervisor_id, recipient_email):
+    import secrets
+    from datetime import timezone
+
+    otp_code = f"{secrets.randbelow(1000000):06d}"
+    challenge_id = secrets.token_urlsafe(24)
+    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+    account_key = f"supervisory:{supervisor_id}"
+
+    # Mark any previous unused challenges for this account as used
+    try:
+        supabase.table("admin_otp_codes").update({"used": True}).eq("account_key", account_key).eq("used", False).execute()
+    except Exception:
+        pass
+
+    supabase.table("admin_otp_codes").insert({
+        "account_key": account_key,
+        "phone": f"email:{recipient_email}",
+        "otp_hash": _hash_otp_code(challenge_id, otp_code),
+        "attempts": 0,
+        "expires_at": expires_at,
+        "used": False,
+    }).execute()
+
+    _send_pilot_otp_email(recipient_email, supervisor_id, otp_code)
+    return challenge_id
+
+
+def _verify_supervisor_2fa_otp(supervisor_id, challenge_id, otp_input):
+    import hmac
+    from datetime import timezone
+
+    account_key = f"supervisory:{supervisor_id}"
+    res = (
+        supabase.table("admin_otp_codes")
+        .select("*")
+        .eq("account_key", account_key)
+        .eq("used", False)
+        .order("id", desc=True)
+        .limit(1)
+        .execute()
+    )
+    rows = res.data or []
+    if not rows:
+        return False, "No active OTP request found. Please log in again."
+
+    record = rows[0]
+    row_id = record.get("id")
+    attempts = int(record.get("attempts") or 0)
+    if attempts >= 5:
+        supabase.table("admin_otp_codes").update({"used": True}).eq("id", row_id).execute()
+        return False, "Maximum OTP attempts exceeded. Please log in again."
+
+    exp_raw = record.get("expires_at")
+    exp_dt = None
+    if isinstance(exp_raw, datetime):
+        exp_dt = exp_raw if exp_raw.tzinfo else exp_raw.replace(tzinfo=timezone.utc)
+    elif exp_raw:
+        try:
+            exp_dt = datetime.fromisoformat(str(exp_raw).replace("Z", "+00:00"))
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        except Exception:
+            exp_dt = None
+
+    if exp_dt and datetime.now(timezone.utc) > exp_dt:
+        supabase.table("admin_otp_codes").update({"used": True}).eq("id", row_id).execute()
+        return False, "OTP has expired (5 minutes). Please log in again."
+
+    expected_hash = str(record.get("otp_hash") or "")
+    provided_hash = _hash_otp_code(challenge_id, str(otp_input or "").strip())
+    if not expected_hash or not hmac.compare_digest(expected_hash, provided_hash):
+        new_attempts = attempts + 1
+        supabase.table("admin_otp_codes").update({
+            "attempts": new_attempts,
+            "used": new_attempts >= 5,
+        }).eq("id", row_id).execute()
+        remaining = max(0, 5 - new_attempts)
+        if remaining == 0:
+            return False, "Invalid OTP. Maximum attempts reached; please log in again."
+        return False, f"Invalid OTP. {remaining} attempt(s) remaining."
+
+    supabase.table("admin_otp_codes").update({"used": True}).eq("id", row_id).execute()
+    return True, "Verified"
+
+
+def _mask_email_address(email_addr):
+    if "@" not in email_addr:
+        return email_addr
+    local, domain = email_addr.split("@", 1)
+    if len(local) <= 2:
+        masked_local = local[0] + "***"
+    else:
+        masked_local = local[:2] + "*" * (len(local) - 2)
+    return f"{masked_local}@{domain}"
+
+
 @app.route("/", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
@@ -1337,11 +1482,117 @@ def login():
     # Supervisor/Admin login.
     supervisor = _get_supervisor(user_id)
     if supervisor and supervisor.get("password", "").lower() == password.lower():
+        canonical_sup_id = user_id.lower() if user_id.lower() in SUPERVISOR_ACCOUNTS else user_id
+        pilot_email = OTP_PILOT_SUPERVISORS.get(canonical_sup_id)
+        if pilot_email:
+            if supabase is None:
+                return render_template("index.html", error=supabase_config_error)
+            try:
+                challenge_id = _issue_supervisor_2fa_challenge(canonical_sup_id, pilot_email)
+            except Exception as exc:
+                return render_template("index.html", error=f"Could not send 2FA OTP email: {exc}")
+            session.clear()
+            session["pending_2fa_supervisor_id"] = canonical_sup_id
+            session["pending_2fa_supervisor_name"] = supervisor.get("name")
+            session["pending_2fa_challenge_id"] = challenge_id
+            session["pending_2fa_email"] = _mask_email_address(pilot_email)
+            return render_template(
+                "index.html",
+                otp_required=True,
+                otp_userid=canonical_sup_id,
+                otp_email=session["pending_2fa_email"],
+            )
+
         session.clear()
-        session["supervisor_id"] = user_id
+        session["supervisor_id"] = canonical_sup_id
         session["supervisor_name"] = supervisor.get("name")
         session["is_main_admin"] = False
         return redirect(url_for("admin_portfolio"))
+
+
+@app.route("/verify-2fa", methods=["POST"])
+def verify_2fa():
+    pending_sup_id = (session.get("pending_2fa_supervisor_id") or "").strip()
+    pending_sup_name = session.get("pending_2fa_supervisor_name") or ""
+    challenge_id = (session.get("pending_2fa_challenge_id") or "").strip()
+    masked_email = session.get("pending_2fa_email") or ""
+
+    if not pending_sup_id or not challenge_id:
+        session.clear()
+        return render_template("index.html", error="2FA session expired. Please log in again.")
+
+    action = (request.form.get("action") or "verify").strip().lower()
+    if action == "resend":
+        pilot_email = OTP_PILOT_SUPERVISORS.get(pending_sup_id)
+        if not pilot_email:
+            session.clear()
+            return render_template("index.html", error="Invalid 2FA session.")
+        try:
+            new_challenge_id = _issue_supervisor_2fa_challenge(pending_sup_id, pilot_email)
+            session["pending_2fa_challenge_id"] = new_challenge_id
+            return render_template(
+                "index.html",
+                otp_required=True,
+                otp_userid=pending_sup_id,
+                otp_email=masked_email,
+                otp_info="A new 6-digit OTP has been sent to your registered email.",
+            )
+        except Exception as exc:
+            return render_template(
+                "index.html",
+                otp_required=True,
+                otp_userid=pending_sup_id,
+                otp_email=masked_email,
+                error=f"Could not resend OTP: {exc}",
+            )
+
+    otp_code = (request.form.get("otp") or "").strip()
+    if not otp_code or not otp_code.isdigit() or len(otp_code) != 6:
+        return render_template(
+            "index.html",
+            otp_required=True,
+            otp_userid=pending_sup_id,
+            otp_email=masked_email,
+            error="Please enter the 6-digit numeric OTP sent to your email.",
+        )
+
+    if supabase is None:
+        return render_template(
+            "index.html",
+            otp_required=True,
+            otp_userid=pending_sup_id,
+            otp_email=masked_email,
+            error=supabase_config_error,
+        )
+
+    try:
+        ok, msg = _verify_supervisor_2fa_otp(pending_sup_id, challenge_id, otp_code)
+    except Exception as exc:
+        return render_template(
+            "index.html",
+            otp_required=True,
+            otp_userid=pending_sup_id,
+            otp_email=masked_email,
+            error=f"OTP verification error: {exc}",
+        )
+
+    if not ok:
+        if "log in again" in msg.lower():
+            session.clear()
+            return render_template("index.html", error=msg)
+        return render_template(
+            "index.html",
+            otp_required=True,
+            otp_userid=pending_sup_id,
+            otp_email=masked_email,
+            error=msg,
+        )
+
+    session.clear()
+    session["supervisor_id"] = pending_sup_id
+    session["supervisor_name"] = pending_sup_name
+    session["is_main_admin"] = False
+    return redirect(url_for("admin_portfolio"))
 
     if supabase is None:
         return render_template("index.html", error=supabase_config_error)
