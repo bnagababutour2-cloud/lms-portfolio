@@ -1321,7 +1321,7 @@ def _load_all_client_financial_details():
 # PILOT 2-STEP VERIFICATION (SUPERVISORY 1304 -> EMAIL OTP)
 # ============================================================
 OTP_PILOT_SUPERVISORS = {
-    "1304": "bnagababu@lmspl.com",
+    "1304": "l.laxmanarao@lmspl.com",
 }
 
 
