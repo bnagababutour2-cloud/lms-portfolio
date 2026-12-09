@@ -1321,7 +1321,18 @@ def _load_all_client_financial_details():
 # PILOT 2-STEP VERIFICATION (SUPERVISORY 1304 -> EMAIL OTP)
 # ============================================================
 OTP_PILOT_SUPERVISORS = {
-    "1304": "bnagababu@lmspl.com",
+    "1304": "l.laxmanarao@lmspl.com",
+}
+
+OTP_PILOT_MOBILES = {
+    "1304": "9848181109",
+}
+
+OTP_PILOT_TELEGRAM = {
+    "1304": {
+        "bot_token": (os.environ.get("OTP_TELEGRAM_BOT_TOKEN") or "").strip(),
+        "chat_id": (os.environ.get("OTP_TELEGRAM_CHAT_ID") or "").strip(),
+    }
 }
 
 
@@ -1380,6 +1391,95 @@ def _send_pilot_otp_email(recipient_email, supervisor_id, otp_code):
         server.send_message(msg)
 
 
+def _send_pilot_otp_mobile(supervisor_id, otp_code):
+    """Send the exact same 6-digit OTP to mobile via SMS gateway / webhook / Telegram.
+
+    Supports Fast2SMS, MSG91, a custom SMS webhook URL, or Telegram bot so whichever
+    SMS/mobile provider is configured on Render delivers the identical OTP code.
+    """
+    mobile = (OTP_PILOT_MOBILES.get(supervisor_id) or "").strip() if supervisor_id == "1304" else ""
+    tg_cfg = OTP_PILOT_TELEGRAM.get(supervisor_id) or {}
+    bot_token = (tg_cfg.get("bot_token") or os.environ.get("OTP_TELEGRAM_BOT_TOKEN") or "").strip()
+    chat_id = (tg_cfg.get("chat_id") or os.environ.get("OTP_TELEGRAM_CHAT_ID") or "").strip()
+    sms_webhook = (os.environ.get("SMS_WEBHOOK_URL") or "").strip()
+    fast2sms_key = (os.environ.get("FAST2SMS_API_KEY") or "").strip()
+    msg91_auth_key = (os.environ.get("MSG91_AUTH_KEY") or "").strip()
+    msg91_template_id = (os.environ.get("MSG91_TEMPLATE_ID") or "").strip()
+
+    sent_channels = []
+    clean_mobile = ""
+    if mobile:
+        clean_mobile = re.sub(r"\D", "", mobile)
+        if clean_mobile.startswith("91") and len(clean_mobile) == 12:
+            clean_mobile = clean_mobile[2:]
+
+    if clean_mobile:
+        if sms_webhook:
+            r = requests.post(
+                sms_webhook,
+                json={
+                    "secret": (os.environ.get("OTP_SECRET_KEY") or "").strip(),
+                    "mobile": clean_mobile,
+                    "phone": f"91{clean_mobile}",
+                    "supervisor_id": supervisor_id,
+                    "otp": otp_code,
+                    "message": f"Your LMS Portfolio OTP for {supervisor_id} is {otp_code}. Valid for 5 minutes.",
+                },
+                timeout=12,
+            )
+            r.raise_for_status()
+            sent_channels.append("sms_webhook")
+        elif fast2sms_key and len(clean_mobile) == 10:
+            sender_id = (os.environ.get("FAST2SMS_SENDER_ID") or "").strip()
+            msg_id = (os.environ.get("FAST2SMS_MESSAGE_ID") or "").strip()
+            params = {
+                "authorization": fast2sms_key,
+                "route": "dlt" if (sender_id and msg_id) else "q",
+                "numbers": clean_mobile,
+                "flash": 0,
+            }
+            if sender_id and msg_id:
+                params["sender_id"] = sender_id
+                params["message"] = msg_id
+                params["variables_values"] = f"{otp_code}|"
+            else:
+                params["message"] = f"Your LMS Portfolio OTP for {supervisor_id} is {otp_code}. Valid for 5 minutes."
+            r = requests.get("https://www.fast2sms.com/dev/bulkV2", params=params, timeout=12)
+            r.raise_for_status()
+            sent_channels.append("fast2sms")
+        elif msg91_auth_key and msg91_template_id and len(clean_mobile) == 10:
+            r = requests.post(
+                "https://control.msg91.com/api/v5/otp",
+                headers={"authkey": msg91_auth_key, "Content-Type": "application/json"},
+                json={
+                    "template_id": msg91_template_id,
+                    "mobile": f"91{clean_mobile}",
+                    "otp": otp_code,
+                },
+                timeout=12,
+            )
+            r.raise_for_status()
+            sent_channels.append("msg91")
+
+    if bot_token and chat_id:
+        tg_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+        tg_resp = requests.post(
+            tg_url,
+            json={
+                "chat_id": chat_id,
+                "text": (
+                    f"LMS Portfolio 2FA OTP (Supervisory {supervisor_id}): {otp_code}\n"
+                    f"Mobile: {clean_mobile or 'N/A'} | Valid for 5 minutes."
+                ),
+            },
+            timeout=12,
+        )
+        tg_resp.raise_for_status()
+        sent_channels.append("telegram")
+
+    return sent_channels
+
+
 def _issue_supervisor_2fa_challenge(supervisor_id, recipient_email):
     import secrets
     from datetime import timezone
@@ -1405,6 +1505,10 @@ def _issue_supervisor_2fa_challenge(supervisor_id, recipient_email):
     }).execute()
 
     _send_pilot_otp_email(recipient_email, supervisor_id, otp_code)
+    try:
+        _send_pilot_otp_mobile(supervisor_id, otp_code)
+    except Exception as mob_exc:
+        print(f"[2FA MOBILE] Non-blocking mobile OTP error for {supervisor_id}: {mob_exc}")
     return challenge_id
 
 
