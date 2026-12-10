@@ -2612,11 +2612,69 @@ function sortTable(col,ascending){
  });
  rows.forEach(r=>tbody.appendChild(r)); updateTotal();
 }
+function toIsoDateInput(raw){
+  const s=String(raw||'').trim();
+  if(!s || s==='-') return '';
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dmy=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  if(dmy){
+    const dd=dmy[1].padStart(2,'0'), mm=dmy[2].padStart(2,'0');
+    return `${dmy[3]}-${mm}-${dd}`;
+  }
+  return '';
+}
 function openAdd(){editMode=false;$('modalTitle').textContent='Add Portfolio Position';['fId','fClient','fSymbol','fProduct','fQty','fBuy','fTradeDate'].forEach(x=>$(x).value='');$('fPid').value='(Auto generated)';$('fPid').style.display='none';$('fExchange').value='BSE';$('positionModal').classList.add('show')}
-function openEdit(btn){editMode=true;const r=btn.closest('tr');$('modalTitle').textContent='Modify Portfolio Position';$('fId').value=r.dataset.id||r.dataset.portfolioId;$('fPid').value=r.dataset.id||'-';$('fPid').style.display='block';$('fClient').value=r.cells[1].innerText.trim();$('fSymbol').value=r.cells[2].innerText.trim();$('fProduct').value=r.cells[3].innerText.trim();$('fExchange').value=r.cells[4].innerText.trim();$('fQty').value=r.cells[7].innerText.trim();$('fBuy').value=r.cells[8].innerText.trim();$('fTradeDate').value=(r.cells[10].innerText.trim()==='-'?'':r.cells[10].innerText.trim());$('positionModal').classList.add('show')}
+function openEdit(btn){editMode=true;const r=btn.closest('tr');const rowId=(r.dataset.id||r.dataset.portfolioId||'').trim();$('modalTitle').textContent='Modify Portfolio Position';$('fId').value=rowId;$('fPid').value=rowId||'-';$('fPid').style.display='block';$('fClient').value=(r.cells[1]?.innerText||'').trim();$('fSymbol').value=(r.cells[2]?.innerText||'').trim();$('fProduct').value=(r.cells[3]?.innerText||'').trim();$('fExchange').value=((r.cells[4]?.innerText||'BSE').trim().toUpperCase()==='NSE')?'NSE':'BSE';$('fQty').value=(r.cells[7]?.innerText||'').replace(/,/g,'').trim();$('fBuy').value=(r.cells[8]?.innerText||'').replace(/,/g,'').trim();$('fTradeDate').value=toIsoDateInput(r.cells[10]?.innerText);$('positionModal').classList.add('show')}
 function closeModal(){$('positionModal').classList.remove('show')}
-async function savePosition(){const payload={client_id:$('fClient').value.trim(),symbol:$('fSymbol').value.trim().toUpperCase(),product:$('fProduct').value.trim().toUpperCase(),exchange:$('fExchange').value,quantity:Number($('fQty').value),buy_price:Number($('fBuy').value),trade_date:$('fTradeDate').value};if(!payload.client_id||!payload.symbol||!payload.quantity||!payload.buy_price||!payload.trade_date){alert('Please enter Client ID, Symbol, Qty, Buy Price and Trade Date.');return}const url=editMode?'/api/holdings/modify':'/api/holdings/add';if(editMode)payload.id=$('fId').value;const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await res.json();if(!data.success){alert(data.message||data.error||'Operation failed');return}if(typeof window.recordLocalTradeLog==='function'){window.recordLocalTradeLog({date:payload.trade_date,client_id:payload.client_id,symbol:payload.symbol,side:editMode?'MODIFY':'BUY',product:payload.product,exchange:payload.exchange,qty:payload.quantity,price:payload.buy_price});}location.reload()}
-async function deleteHolding(btn){if(!confirm('Delete this portfolio record?'))return;const r=btn.closest('tr');const id=r.dataset.id||r.dataset.portfolioId;const res=await fetch('/api/holdings/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});const data=await res.json();if(!data.success){alert(data.message||data.error||'Delete failed');return}if(typeof window.recordLocalTradeLog==='function'&&r){window.recordLocalTradeLog({date:r.cells[10]?.innerText.trim(),client_id:r.cells[1]?.innerText.trim(),symbol:r.cells[2]?.innerText.trim(),side:'SELL / DELETE',product:r.cells[3]?.innerText.trim(),exchange:r.cells[4]?.innerText.trim(),qty:r.cells[7]?.innerText.trim(),price:r.cells[8]?.innerText.trim()});}location.reload()}
+async function savePosition(){
+  const payload={
+    client_id:$('fClient').value.trim(),
+    symbol:$('fSymbol').value.trim().toUpperCase(),
+    product:$('fProduct').value.trim().toUpperCase(),
+    exchange:$('fExchange').value,
+    quantity:Number($('fQty').value),
+    buy_price:Number($('fBuy').value),
+    trade_date:$('fTradeDate').value || null
+  };
+  if(!payload.client_id||!payload.symbol||!payload.quantity||!payload.buy_price){
+    alert('Please enter Client ID, Symbol, Qty, and Buy Price.');
+    return;
+  }
+  const url=editMode?'/api/holdings/modify':'/api/holdings/add';
+  if(editMode){
+    const pid=($('fId').value||'').trim();
+    if(!pid){alert('Portfolio record ID is missing on this row.');return;}
+    payload.id=pid;
+  }
+  try{
+    const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(payload)});
+    const text=await res.text();
+    let data={};
+    try{data=JSON.parse(text);}catch(_){throw new Error(text || ('HTTP '+res.status));}
+    if(!res.ok||!data.success){alert(data.message||data.error||'Operation failed');return;}
+    if(typeof window.recordLocalTradeLog==='function'){window.recordLocalTradeLog({date:payload.trade_date||'',client_id:payload.client_id,symbol:payload.symbol,side:editMode?'MODIFY':'BUY',product:payload.product,exchange:payload.exchange,qty:payload.quantity,price:payload.buy_price});}
+    location.reload();
+  }catch(err){
+    alert('Save failed: '+(err.message||err));
+  }
+}
+async function deleteHolding(btn){
+  if(!confirm('Delete this portfolio record?'))return;
+  const r=btn.closest('tr');
+  const id=((r&&(r.dataset.id||r.dataset.portfolioId))||'').trim();
+  if(!id){alert('Portfolio record ID is missing on this row.');return;}
+  try{
+    const res=await fetch('/api/holdings/delete',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id})});
+    const text=await res.text();
+    let data={};
+    try{data=JSON.parse(text);}catch(_){throw new Error(text || ('HTTP '+res.status));}
+    if(!res.ok||!data.success){alert(data.message||data.error||'Delete failed');return;}
+    if(typeof window.recordLocalTradeLog==='function'&&r){window.recordLocalTradeLog({date:r.cells[10]?.innerText.trim(),client_id:r.cells[1]?.innerText.trim(),symbol:r.cells[2]?.innerText.trim(),side:'SELL / DELETE',product:r.cells[3]?.innerText.trim(),exchange:r.cells[4]?.innerText.trim(),qty:r.cells[7]?.innerText.trim(),price:r.cells[8]?.innerText.trim()});}
+    location.reload();
+  }catch(err){
+    alert('Delete failed: '+(err.message||err));
+  }
+}
 function toggleAllRows(master){document.querySelectorAll('.row-check').forEach(x=>{if(x.closest('tr').style.display!=='none')x.checked=master.checked});updateRowCount()}
 function selectAllRows(){visibleRows().forEach(r=>r.querySelector('.row-check').checked=true);updateRowCount()}
 function clearRowSelection(){document.querySelectorAll('.row-check').forEach(x=>x.checked=false);updateRowCount()}
