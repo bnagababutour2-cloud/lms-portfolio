@@ -2896,22 +2896,23 @@ async function hideSelectedFromLive(){
   if(!rows.length){alert('Select the portfolio rows you want to hide.');return;}
   const ids=[...new Set(rows.map(rowLiveId).filter(Boolean))];
   if(!ids.length){alert('Selected rows do not contain valid Portfolio IDs.');return;}
-  try{
-    const res=await fetch('/api/holdings/hide-selected',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,hidden:true})});
-    const data=await res.json();
-    if(!res.ok || !data.success){
-      const detail=(data.failed||[]).map(x=>x.id+': '+x.error).join('\n');
-      alert((data.message||data.error||'Hide update failed.')+(detail?'\n'+detail:''));
-      return;
-    }
-    ids.forEach(id=>hiddenLiveIds.add(id));
-    rows.forEach(r=>r.dataset.hidden='1');
-    liveViewMode='visible';
-    window.__focusLiveIds=null;
-    saveLiveView();
-    clearRowSelection();
-    applyLiveView();
-  }catch(err){alert('Could not save Hide status: '+err.message);}
+  // Immediate UI update: hide rows right away without waiting for network round-trips.
+  ids.forEach(id=>hiddenLiveIds.add(id));
+  rows.forEach(r=>r.dataset.hidden='1');
+  liveViewMode='visible';
+  window.__focusLiveIds=null;
+  saveLiveView();
+  clearRowSelection();
+  applyLiveView();
+  // Persist to backend in background without blocking the UI.
+  fetch('/api/holdings/hide-selected',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    credentials:'same-origin',
+    body:JSON.stringify({ids,hidden:true})
+  }).then(r=>r.json()).then(data=>{
+    if(!data || !data.success) console.warn('Hide sync warning:', data);
+  }).catch(err=>console.warn('Hide sync error:', err));
 }
 
 async function unhideSelectedFromLive(){
@@ -2919,22 +2920,23 @@ async function unhideSelectedFromLive(){
   if(!rows.length){alert('Select the hidden rows you want to make visible, then click HIDE REMOVE.');return;}
   const ids=[...new Set(rows.map(rowLiveId).filter(id=>id && hiddenLiveIds.has(id)))];
   if(!ids.length){alert('The selected rows are not in the hidden list.');return;}
-  try{
-    const res=await fetch('/api/holdings/hide-selected',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,hidden:false})});
-    const data=await res.json();
-    if(!res.ok || !data.success){
-      const detail=(data.failed||[]).map(x=>x.id+': '+x.error).join('\n');
-      alert((data.message||data.error||'Hide removal failed.')+(detail?'\n'+detail:''));
-      return;
-    }
-    ids.forEach(id=>hiddenLiveIds.delete(id));
-    rows.forEach(r=>{if(ids.includes(rowLiveId(r)))r.dataset.hidden='0';});
-    liveViewMode='visible';
-    window.__focusLiveIds=null;
-    saveLiveView();
-    clearRowSelection();
-    applyLiveView();
-  }catch(err){alert('Could not remove Hide status: '+err.message);}
+  // Immediate UI update: unhide rows right away.
+  ids.forEach(id=>hiddenLiveIds.delete(id));
+  rows.forEach(r=>{if(ids.includes(rowLiveId(r)))r.dataset.hidden='0';});
+  liveViewMode='visible';
+  window.__focusLiveIds=null;
+  saveLiveView();
+  clearRowSelection();
+  applyLiveView();
+  // Persist to backend in background.
+  fetch('/api/holdings/hide-selected',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    credentials:'same-origin',
+    body:JSON.stringify({ids,hidden:false})
+  }).then(r=>r.json()).then(data=>{
+    if(!data || !data.success) console.warn('Unhide sync warning:', data);
+  }).catch(err=>console.warn('Unhide sync error:', err));
 }
 
 function focusSelectedLive(){
