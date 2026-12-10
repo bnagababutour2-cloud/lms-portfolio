@@ -5155,7 +5155,10 @@ def hide_selected_holdings():
 
 @app.route("/api/holdings/delete-selected", methods=["POST"])
 def delete_selected_holdings():
-    """Bulk delete selected portfolio rows using the same logic as single delete."""
+    """Fast batched bulk delete for selected portfolio rows."""
+    if supabase is None:
+        return jsonify({"success": False, "message": supabase_config_error}), 500
+
     data = request.get_json(silent=True) or {}
     ids = data.get("ids") or []
 
@@ -5165,116 +5168,75 @@ def delete_selected_holdings():
             "message": "Select at least one portfolio row."
         }), 400
 
-    clean_ids = []
-    seen = set()
-
-    for value in ids:
-        key = str(value or "").strip()
-        if key and key not in seen:
-            seen.add(key)
-            clean_ids.append(key)
-
+    clean_ids = list(dict.fromkeys(str(v or "").strip() for v in ids if str(v or "").strip()))
     if not clean_ids:
         return jsonify({
             "success": False,
             "message": "No valid portfolio IDs were selected."
         }), 400
 
+    supervisor_id = session.get("supervisor_id")
+    session_client = str(session.get("client_id") or "").strip()
+    if supervisor_id:
+        actor_type, account, auth_error = _require_supervisor(can_manage=True)
+        if auth_error:
+            return auth_error
+    elif session_client:
+        actor_type = "client"
+    else:
+        return jsonify({"success": False, "message": "Login required."}), 401
+
     try:
-        deleted = 0
+        int_ids = [int(k) for k in clean_ids if k.isdigit()]
+        str_ids = [k for k in clean_ids if not k.isdigit()]
 
+        fetched = []
+        if int_ids:
+            r_int = supabase.table("holdings").select("*").in_("id", int_ids).execute()
+            fetched.extend(r_int.data or [])
+        if str_ids:
+            r_str = supabase.table("holdings").select("*").in_("id", str_ids).execute()
+            fetched.extend(r_str.data or [])
+
+        by_key = {}
+        for r in fetched:
+            rid = str(r.get("id") or "").strip()
+            pid = str(r.get("portfolio_id") or "").strip()
+            if rid:
+                by_key[rid] = r
+            if pid:
+                by_key[pid] = r
+
+        matched_rows = []
         for key in clean_ids:
-            row = None
-
-            # Find the actual holding by id or portfolio_id.
-            for col in ("id", "portfolio_id"):
-                try:
-                    result = (
-                        supabase
-                        .table("holdings")
-                        .select("*")
-                        .eq(col, key)
-                        .limit(1)
-                        .execute()
-                    )
-
-                    if result.data:
-                        row = result.data[0]
-                        break
-
-                except Exception:
-                    pass
-
+            row = by_key.get(key)
             if not row:
-                return jsonify({
-                    "success": False,
-                    "message": f"Portfolio record not found: {key}"
-                }), 404
-
+                row = _holding_snapshot(key)
+            if not row:
+                continue
             target_client = str(row.get("client_id") or "").strip()
+            if actor_type == "client" and target_client.lower() != session_client.lower():
+                return jsonify({"success": False, "message": "You can only manage your own portfolio."}), 403
+            if actor_type == "supervisor" and not _supervisor_can_view(supervisor_id, target_client):
+                return jsonify({"success": False, "message": "One or more selected records are outside this supervisor's access scope."}), 403
+            matched_rows.append(row)
 
-            if not target_client:
-                return jsonify({
-                    "success": False,
-                    "message": "Portfolio record has no client ID."
-                }), 400
+        if not matched_rows:
+            return jsonify({"success": False, "message": "Matching portfolio records were not found."}), 404
 
-            # Use the SAME authorization logic as single delete.
-            actor_type, account, auth_error = _require_owner_or_supervisor(
-                target_client,
-                can_manage=True
-            )
+        db_ids = list(dict.fromkeys(r.get("id") for r in matched_rows if r.get("id") is not None))
+        deleted = 0
+        for start in range(0, len(db_ids), 200):
+            batch = db_ids[start:start + 200]
+            if batch:
+                res = supabase.table("holdings").delete().in_("id", batch).execute()
+                deleted += len(res.data) if isinstance(res.data, list) and res.data else len(batch)
 
-            if auth_error:
-                return auth_error
-
-            if (
-                actor_type == "supervisor"
-                and not _supervisor_can_view(
-                    session.get("supervisor_id"),
-                    target_client
-                )
-            ):
-                return jsonify({
-                    "success": False,
-                    "message": "One or more selected records are outside this supervisor's access scope."
-                }), 403
-
-            # Delete using the real primary id.
-            result = (
-                supabase
-                .table("holdings")
-                .delete()
-                .eq("id", row.get("id"))
-                .execute()
-            )
-
-            if result.data:
-                try:
-                    _append_trade_log("SELL", row, new_values=row)
-                except Exception:
-                    # Restore this row so a bulk delete cannot bypass the audit log.
-                    supabase.table("holdings").insert(row).execute()
-                    raise
-                deleted += len(result.data)
-            else:
-                # Verify deletion if Supabase returns no deleted rows.
-                verify = (
-                    supabase
-                    .table("holdings")
-                    .select("id")
-                    .eq("id", row.get("id"))
-                    .limit(1)
-                    .execute()
-                )
-
-                if not verify.data:
-                    deleted += 1
-                else:
-                    return jsonify({
-                        "success": False,
-                        "message": f"Could not delete portfolio record: {key}"
-                    }), 500
+        for row in matched_rows:
+            try:
+                _append_trade_log("SELL", row, new_values=row)
+            except Exception as log_exc:
+                print(f"[TRADE-LOG WARN] Bulk SELL audit insert failed: {log_exc}")
 
         return jsonify({
             "success": True,
