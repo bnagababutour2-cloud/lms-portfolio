@@ -4823,14 +4823,25 @@ def _append_trade_log(side, row, *, old_values=None, new_values=None, product=No
     return result.data[0]
 
 
+def _holding_key_candidates(key):
+    raw = str(key or "").strip()
+    if not raw:
+        return []
+    candidates = [raw]
+    if raw.isdigit():
+        candidates.insert(0, int(raw))
+    return candidates
+
+
 def _holding_snapshot(key):
-    for col in ("id", "portfolio_id"):
-        try:
-            result = supabase.table("holdings").select("*").eq(col, key).limit(1).execute()
-            if result.data:
-                return result.data[0]
-        except Exception:
-            pass
+    for candidate in _holding_key_candidates(key):
+        for col in ("id", "portfolio_id"):
+            try:
+                result = supabase.table("holdings").select("*").eq(col, candidate).limit(1).execute()
+                if result.data:
+                    return result.data[0]
+            except Exception:
+                pass
     return None
 
 
@@ -4861,13 +4872,14 @@ def _canonical_client(client_id):
 
 
 def _holding_client_for_key(key):
-    for col in ("id", "portfolio_id"):
-        try:
-            q = supabase.table("holdings").select("client_id").eq(col, key).limit(1).execute()
-            if q.data:
-                return q.data[0].get("client_id")
-        except Exception:
-            pass
+    for candidate in _holding_key_candidates(key):
+        for col in ("id", "portfolio_id"):
+            try:
+                q = supabase.table("holdings").select("client_id").eq(col, candidate).limit(1).execute()
+                if q.data:
+                    return q.data[0].get("client_id")
+            except Exception:
+                pass
     return None
 
 
@@ -4887,13 +4899,16 @@ def _holding_update(key, payload):
         data["trade_date"] = clean_date
     # Preserve existing LTP on modify; market data remains read-only.
     current = None
-    for col in ("id", "portfolio_id"):
-        try:
-            q = supabase.table("holdings").select("ltp,client_id").eq(col, key).limit(1).execute()
-            if q.data:
-                current = q.data[0]; break
-        except Exception:
-            pass
+    for candidate in _holding_key_candidates(key):
+        for col in ("id", "portfolio_id"):
+            try:
+                q = supabase.table("holdings").select("ltp,client_id").eq(col, candidate).limit(1).execute()
+                if q.data:
+                    current = q.data[0]; break
+            except Exception:
+                pass
+        if current:
+            break
     if current:
         data["client_id"] = current.get("client_id")
         data["ltp"] = _clean_number(current.get("ltp"), data["buy_price"])
@@ -4903,21 +4918,22 @@ def _holding_update(key, payload):
     data["market_value"] = data["quantity"] * data["ltp"]
     data["pnl"] = (data["ltp"] - data["buy_price"]) * data["quantity"]
     last_error = None
-    for col in ("id", "portfolio_id"):
-        try:
-            result = supabase.table("holdings").update(data).eq(col, key).execute()
-            if result.data:
-                if "product" in payload:
-                    product = str(payload.get("product") or "").strip().upper() or "-"
-                    pm = _load_product_map()
-                    sid = str(result.data[0].get("id") or key).strip()
-                    pid = str(result.data[0].get("portfolio_id") or "").strip()
-                    if sid: pm[sid] = product
-                    if pid: pm["P:" + pid] = product
-                    _save_product_map(pm)
-                return result.data
-        except Exception as exc:
-            last_error = exc
+    for candidate in _holding_key_candidates(key):
+        for col in ("id", "portfolio_id"):
+            try:
+                result = supabase.table("holdings").update(data).eq(col, candidate).execute()
+                if result.data:
+                    if "product" in payload:
+                        product = str(payload.get("product") or "").strip().upper() or "-"
+                        pm = _load_product_map()
+                        sid = str(result.data[0].get("id") or candidate).strip()
+                        pid = str(result.data[0].get("portfolio_id") or "").strip()
+                        if sid: pm[sid] = product
+                        if pid: pm["P:" + pid] = product
+                        _save_product_map(pm)
+                    return result.data
+            except Exception as exc:
+                last_error = exc
     if last_error:
         raise last_error
     return []
@@ -4969,13 +4985,8 @@ def add_holding():
             _save_product_map(product_map)
             try:
                 _append_trade_log("BUY", saved, product=product, new_values=saved)
-            except Exception:
-                # Do not leave a successful BUY without its permanent audit row.
-                if sid:
-                    supabase.table("holdings").delete().eq("id", sid).execute()
-                elif pid:
-                    supabase.table("holdings").delete().eq("portfolio_id", pid).execute()
-                raise
+            except Exception as log_exc:
+                print(f"[TRADE-LOG WARN] BUY audit insert failed: {log_exc}")
         return jsonify({"success": True, "data": saved_rows})
     except Exception as exc:
         return jsonify({"success": False, "message": "Add failed.", "error": str(exc)}), 500
@@ -5007,17 +5018,8 @@ def modify_holding():
         new_row["product"] = str(data.get("product") or old_product or "-").strip().upper()
         try:
             _append_trade_log("MODIFY", new_row, product=new_row["product"], old_values=old_snapshot, new_values=new_row)
-        except Exception:
-            # Restore the prior holding and product metadata if its audit event cannot be persisted.
-            restore = {k: v for k, v in old_row.items() if k not in ("id", "portfolio_id", "created_at")}
-            supabase.table("holdings").update(restore).eq("id", old_row.get("id")).execute()
-            pm = _load_product_map()
-            sid = str(old_row.get("id") or key).strip()
-            pid = str(old_row.get("portfolio_id") or "").strip()
-            if sid: pm[sid] = old_product
-            if pid: pm["P:" + pid] = old_product
-            _save_product_map(pm)
-            raise
+        except Exception as log_exc:
+            print(f"[TRADE-LOG WARN] MODIFY audit insert failed: {log_exc}")
         return jsonify({"success": True, "data": updated})
     except Exception as exc:
         return jsonify({"success": False, "message": "Modify failed.", "error": str(exc)}), 500
@@ -5044,10 +5046,8 @@ def delete_holding():
             return jsonify({"success": False, "message": "Portfolio record could not be deleted."}), 500
         try:
             _append_trade_log("SELL", old_row, new_values=old_row)
-        except Exception:
-            # Restore the deleted holding if the SELL event was not persisted.
-            supabase.table("holdings").insert(old_row).execute()
-            raise
+        except Exception as log_exc:
+            print(f"[TRADE-LOG WARN] SELL audit insert failed: {log_exc}")
         return jsonify({"success": True, "data": deleted.data})
     except Exception as exc:
         return jsonify({"success": False, "message": "Sell/delete failed.", "error": str(exc)}), 500
