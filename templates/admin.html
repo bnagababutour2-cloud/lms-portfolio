@@ -5765,32 +5765,44 @@ body.admin-full-view .admin-full-view-left #portfolioTable{
     display: none !important;
   }
 
-  /* Financial table: fit all eight columns in the panel, hide scrollbars. */
+  /* Financial table: match Client Aging Details table font/size and keep all headers on one line. */
   body.admin-full-view .admin-full-view-right #clientFinancialDetailsCard .table-wrap {
     max-height: none !important;
     min-height: 0 !important;
-    overflow-x: hidden !important;
+    overflow-x: auto !important;
     overflow-y: auto !important;
-    scrollbar-width: none !important;
   }
-  body.admin-full-view .admin-full-view-right #clientFinancialDetailsCard .table-wrap::-webkit-scrollbar {
-    display: none !important;
-  }
-  body.admin-full-view #clientFinancialDetailsCard #clientFinancialTable {
+  body.admin-full-view #clientFinancialDetailsCard #clientFinancialTable,
+  #clientFinancialDetailsCard #clientFinancialTable {
     width: 100% !important;
-    min-width: 0 !important;
-    table-layout: fixed !important;
+    min-width: 960px !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
   }
   body.admin-full-view #clientFinancialDetailsCard #clientFinancialTable th,
-  body.admin-full-view #clientFinancialDetailsCard #clientFinancialTable td {
-    box-sizing: border-box !important;
-    width: 12.5% !important;
+  #clientFinancialDetailsCard #clientFinancialTable th {
+    width: auto !important;
     min-width: 0 !important;
-    padding: 4px 3px !important;
-    font-size: 8px !important;
-    line-height: 1.1 !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
+    padding: 10px 8px !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 900 !important;
+    line-height: normal !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+  body.admin-full-view #clientFinancialDetailsCard #clientFinancialTable td,
+  #clientFinancialDetailsCard #clientFinancialTable td {
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 9px !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 12px !important;
+    line-height: normal !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
   }
   body.admin-full-view #clientFinancialDetailsCard .logbook-title-row {
     gap: 5px !important;
