@@ -5055,12 +5055,7 @@ def delete_holding():
 
 @app.route("/api/holdings/hide-selected", methods=["POST"])
 def hide_selected_holdings():
-    """Persist Admin Hide Selected / Hide Remove state in public.holdings.hide.
-
-    The holdings table's hide column is TEXT. HIDDEN is stored for hidden rows;
-    NULL is stored when a row is made visible again. Each row is authorized
-    against its actual client before the update is attempted.
-    """
+    """Persist Admin Hide Selected / Hide Remove state in public.holdings.hide."""
     if supabase is None:
         return jsonify({"success": False, "message": supabase_config_error}), 500
 
@@ -5074,41 +5069,77 @@ def hide_selected_holdings():
     if not clean_ids:
         return jsonify({"success": False, "message": "No valid portfolio IDs were selected."}), 400
 
-    updated_ids, failed = [], []
+    supervisor_id = session.get("supervisor_id")
+    session_client = str(session.get("client_id") or "").strip()
+    if supervisor_id:
+        actor_type, account, auth_error = _require_supervisor(can_manage=True)
+        if auth_error:
+            return auth_error
+    elif session_client:
+        actor_type = "client"
+    else:
+        return jsonify({"success": False, "message": "Login required."}), 401
+
     hide_value = "HIDDEN" if hidden else None
+    updated_ids, failed = [], []
+    matched_rows = []
+    int_ids, str_ids = [], []
+
     try:
         for key in clean_ids:
-            row = _holding_snapshot(key)
+            if key.isdigit():
+                int_ids.append(int(key))
+            else:
+                str_ids.append(key)
+
+        fetched = []
+        if int_ids:
+            r_int = supabase.table("holdings").select("id,portfolio_id,client_id").in_("id", int_ids).execute()
+            fetched.extend(r_int.data or [])
+        if str_ids:
+            r_str = supabase.table("holdings").select("id,portfolio_id,client_id").in_("id", str_ids).execute()
+            fetched.extend(r_str.data or [])
+
+        by_key = {}
+        for r in fetched:
+            rid = str(r.get("id") or "").strip()
+            pid = str(r.get("portfolio_id") or "").strip()
+            if rid:
+                by_key[rid] = r
+            if pid:
+                by_key[pid] = r
+
+        for key in clean_ids:
+            row = by_key.get(key)
             if not row:
                 failed.append({"id": key, "error": "Portfolio record not found."})
                 continue
-
-            client_id = str(row.get("client_id") or "").strip()
-            actor_type, account, auth_error = _require_owner_or_supervisor(client_id, can_manage=True)
-            if auth_error:
-                return auth_error
-            if actor_type == "supervisor" and not _supervisor_can_view(session.get("supervisor_id"), client_id):
+            cid = str(row.get("client_id") or "").strip()
+            if actor_type == "client" and cid.lower() != session_client.lower():
+                return jsonify({"success": False, "message": "You can only manage your own portfolio."}), 403
+            if actor_type == "supervisor" and not _supervisor_can_view(supervisor_id, cid):
                 return jsonify({"success": False, "message": f"Portfolio record {key} is outside this supervisor's access scope."}), 403
+            matched_rows.append((key, row))
 
-            result = (supabase.table("holdings").update({"hide": hide_value})
-                      .eq("id", row.get("id")).execute())
-            if result.data:
-                updated_ids.append(key)
-            else:
-                failed.append({"id": key, "error": "Supabase did not confirm the update."})
+        if matched_rows:
+            target_db_ids = [r.get("id") for _, r in matched_rows if r.get("id") is not None]
+            if target_db_ids:
+                supabase.table("holdings").update({"hide": hide_value}).in_("id", target_db_ids).execute()
+            updated_ids = [k for k, _ in matched_rows]
 
-        if failed:
+        if failed and not updated_ids:
             return jsonify({
                 "success": False,
-                "message": f"Updated {len(updated_ids)} of {len(clean_ids)} selected row(s).",
+                "message": f"Updated 0 of {len(clean_ids)} selected row(s).",
                 "updated": updated_ids,
                 "failed": failed,
-            }), 207
+            }), 404
 
         return jsonify({
             "success": True,
             "message": f"{len(updated_ids)} portfolio row(s) {'hidden' if hidden else 'made visible'} successfully.",
             "updated": updated_ids,
+            "failed": failed,
             "hidden": hidden,
         })
     except Exception as exc:
