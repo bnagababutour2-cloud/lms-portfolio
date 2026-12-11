@@ -5061,12 +5061,27 @@ def hide_selected_holdings():
         return jsonify({"success": False, "message": supabase_config_error}), 500
 
     data = request.get_json(silent=True) or {}
-    ids = data.get("ids") or []
+    raw_ids = data.get("ids")
+    if raw_ids is None:
+        raw_ids = data.get("items") or data.get("selected") or []
     hidden = bool(data.get("hidden", True))
-    if not isinstance(ids, list) or not ids:
+
+    if not isinstance(raw_ids, list) or not raw_ids:
         return jsonify({"success": False, "message": "Select at least one portfolio row."}), 400
 
-    clean_ids = list(dict.fromkeys(str(value or "").strip() for value in ids if str(value or "").strip()))
+    clean_ids = []
+    seen_ids = set()
+    for entry in raw_ids:
+        if isinstance(entry, dict):
+            candidate_id = str(entry.get("id") or entry.get("portfolio_id") or "").strip()
+        elif isinstance(entry, (list, tuple)):
+            candidate_id = str(entry[0] if len(entry) > 0 else "").strip()
+        else:
+            candidate_id = str(entry or "").strip()
+        if candidate_id and candidate_id not in seen_ids:
+            seen_ids.add(candidate_id)
+            clean_ids.append(candidate_id)
+
     if not clean_ids:
         return jsonify({"success": False, "message": "No valid portfolio IDs were selected."}), 400
 
@@ -5107,7 +5122,7 @@ def hide_selected_holdings():
             pid = str(r.get("portfolio_id") or "").strip()
             if rid:
                 by_key[rid] = r
-            if pid:
+            if pid and pid not in by_key:
                 by_key[pid] = r
 
         for key in clean_ids:
@@ -5119,13 +5134,20 @@ def hide_selected_holdings():
             if actor_type == "client" and cid.lower() != session_client.lower():
                 return jsonify({"success": False, "message": "You can only manage your own portfolio."}), 403
             if actor_type == "supervisor" and not _supervisor_can_view(supervisor_id, cid):
-                return jsonify({"success": False, "message": f"Portfolio record {key} is outside this supervisor's access scope."}), 403
+                return jsonify({
+                    "success": False,
+                    "message": f"Portfolio record {key} is outside this supervisor's access scope.",
+                }), 403
             matched_rows.append((key, row))
 
         if matched_rows:
-            target_db_ids = [r.get("id") for _, r in matched_rows if r.get("id") is not None]
+            target_db_ids = list(dict.fromkeys(
+                r.get("id") for _, r in matched_rows if r.get("id") is not None
+            ))
             if target_db_ids:
-                supabase.table("holdings").update({"hide": hide_value}).in_("id", target_db_ids).execute()
+                for start in range(0, len(target_db_ids), 200):
+                    batch = target_db_ids[start:start + 200]
+                    supabase.table("holdings").update({"hide": hide_value}).in_("id", batch).execute()
             updated_ids = [k for k, _ in matched_rows]
 
         if failed and not updated_ids:
