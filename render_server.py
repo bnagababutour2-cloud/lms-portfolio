@@ -2836,6 +2836,7 @@ def latest_ltp():
                 "buy_price": _clean_number(h.get("buy_price")),
                 "ltp": _clean_number(h.get("ltp"), h.get("buy_price")),
                 "mtm": _clean_number(h.get("mtm")),
+                "hide": h.get("hide"),
             })
 
         response = jsonify({
