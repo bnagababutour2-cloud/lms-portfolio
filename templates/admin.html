@@ -2794,6 +2794,10 @@ async function refreshLivePrices(){
       r.cells[5].className=mtm>=0?'profit':'loss';
       r.cells[6].textContent=ltp.toFixed(2);
       r.cells[9].textContent=(ltp-buy).toFixed(2);
+      if(Object.prototype.hasOwnProperty.call(h,'hide')){
+        const isHid=['HIDDEN','YES','TRUE','1'].includes(String(h.hide||'').trim().toUpperCase());
+        r.dataset.hidden=isHid?'1':'0';
+      }
     });
 
     // Keep the existing MTM HIGH -> LOW display behaviour.
@@ -2802,6 +2806,7 @@ async function refreshLivePrices(){
       .sort((a,b)=>Number((b.cells[5]?.textContent||0).replace(/,/g,''))-Number((a.cells[5]?.textContent||0).replace(/,/g,'')))
       .forEach(r=>tbody.appendChild(r));
 
+    if(typeof syncHiddenIdsFromDom==='function') syncHiddenIdsFromDom();
     updateTotal();
     updateRowCount();
     if(typeof window.refreshTradeLogbook==='function') window.refreshTradeLogbook();
@@ -2897,15 +2902,22 @@ const LIVE_VIEW_KEY='lms_admin_live_view_v1';
 let liveViewMode='all';
 let hiddenLiveIds=new Set();
 
+function syncHiddenIdsFromDom(){
+  const dbHiddenIds=new Set();
+  document.querySelectorAll('#portfolioTable tbody tr').forEach(r=>{
+    const id=rowLiveId(r);
+    if(r.dataset.hidden==='1' && id) dbHiddenIds.add(id);
+  });
+  hiddenLiveIds=dbHiddenIds;
+  return dbHiddenIds;
+}
+
 function loadLiveView(){
   try{
     const saved=JSON.parse(localStorage.getItem(LIVE_VIEW_KEY)||'{}');
     liveViewMode=saved.mode||'all';
-    hiddenLiveIds=new Set((saved.hiddenIds||[]).map(String));
-    // Supabase is authoritative: merge persisted hide flags into the local view.
-    document.querySelectorAll('#portfolioTable tbody tr[data-hidden="1"]').forEach(r=>{
-      const id=rowLiveId(r); if(id) hiddenLiveIds.add(id);
-    });
+    if(liveViewMode==='hide' || liveViewMode==='visible') liveViewMode='all';
+    syncHiddenIdsFromDom();
     window.__focusLiveIds=new Set((saved.focusIds||[]).map(String));
   }catch(e){
     liveViewMode='all';
@@ -2992,15 +3004,17 @@ async function hideSelectedFromLive(){
   if(!rows.length){alert('Select the portfolio rows you want to hide.');return;}
   const ids=[...new Set(rows.map(rowLiveId).filter(Boolean))];
   if(!ids.length){alert('Selected rows do not contain valid Portfolio IDs.');return;}
+  const idSet=new Set(ids);
   // Immediate UI update: hide rows right away without waiting for network round-trips.
   ids.forEach(id=>hiddenLiveIds.add(id));
-  rows.forEach(r=>r.dataset.hidden='1');
-  liveViewMode='visible';
+  document.querySelectorAll('#portfolioTable tbody tr').forEach(r=>{
+    if(idSet.has(rowLiveId(r))) r.dataset.hidden='1';
+  });
   window.__focusLiveIds=null;
   saveLiveView();
   clearRowSelection();
   applyLiveView();
-  // Persist to backend in background without blocking the UI.
+  // Persist to backend for all admins/supervisors.
   fetch('/api/holdings/hide-selected',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
@@ -3014,17 +3028,21 @@ async function hideSelectedFromLive(){
 async function unhideSelectedFromLive(){
   const rows=[...document.querySelectorAll('.row-check:checked')].map(x=>x.closest('tr')).filter(Boolean);
   if(!rows.length){alert('Select the hidden rows you want to make visible, then click HIDE REMOVE.');return;}
-  const ids=[...new Set(rows.map(rowLiveId).filter(id=>id && hiddenLiveIds.has(id)))];
+  const targetRows=rows.filter(r=>isRowHiddenInLiveView(r));
+  const ids=[...new Set(targetRows.map(rowLiveId).filter(Boolean))];
   if(!ids.length){alert('The selected rows are not in the hidden list.');return;}
   // Immediate UI update: unhide rows right away.
+  const idSet=new Set(ids);
   ids.forEach(id=>hiddenLiveIds.delete(id));
-  rows.forEach(r=>{if(ids.includes(rowLiveId(r)))r.dataset.hidden='0';});
-  liveViewMode='visible';
+  document.querySelectorAll('#portfolioTable tbody tr').forEach(r=>{
+    if(idSet.has(rowLiveId(r))) r.dataset.hidden='0';
+  });
+  if(liveViewMode==='visible') liveViewMode='all';
   window.__focusLiveIds=null;
   saveLiveView();
   clearRowSelection();
   applyLiveView();
-  // Persist to backend in background.
+  // Persist to backend for all admins/supervisors.
   fetch('/api/holdings/hide-selected',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
