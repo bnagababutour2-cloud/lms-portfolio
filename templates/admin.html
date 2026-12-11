@@ -3008,11 +3008,16 @@ async function hideSelectedFromLive(){
   // Immediate UI update: hide rows right away without waiting for network round-trips.
   ids.forEach(id=>hiddenLiveIds.add(id));
   document.querySelectorAll('#portfolioTable tbody tr').forEach(r=>{
-    if(idSet.has(rowLiveId(r))) r.dataset.hidden='1';
+    if(idSet.has(rowLiveId(r))){
+      r.dataset.hidden='1';
+      const cb=r.querySelector('.row-check');
+      if(cb) cb.checked=false;
+    }
   });
+  if(liveViewMode==='all') liveViewMode='visible';
   window.__focusLiveIds=null;
   saveLiveView();
-  clearRowSelection();
+  updateRowCount();
   applyLiveView();
   // Persist to backend for all admins/supervisors.
   fetch('/api/holdings/hide-selected',{
@@ -3035,12 +3040,16 @@ async function unhideSelectedFromLive(){
   const idSet=new Set(ids);
   ids.forEach(id=>hiddenLiveIds.delete(id));
   document.querySelectorAll('#portfolioTable tbody tr').forEach(r=>{
-    if(idSet.has(rowLiveId(r))) r.dataset.hidden='0';
+    if(idSet.has(rowLiveId(r))){
+      r.dataset.hidden='0';
+      const cb=r.querySelector('.row-check');
+      if(cb) cb.checked=false;
+    }
   });
-  if(liveViewMode==='visible') liveViewMode='all';
+  if(liveViewMode==='all') liveViewMode='visible';
   window.__focusLiveIds=null;
   saveLiveView();
-  clearRowSelection();
+  updateRowCount();
   applyLiveView();
   // Persist to backend for all admins/supervisors.
   fetch('/api/holdings/hide-selected',{
