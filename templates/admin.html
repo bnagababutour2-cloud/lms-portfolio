@@ -1570,6 +1570,91 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 </tbody></table></div>
 <div class="sub" style="margin-top:10px">ACTIVATE / BLOCK changes only the client's login status. RESET PASSWORD resets the password to the Client ID. SET PASSWORD lets Admin assign a new password. Portfolio, LTP, MTM, Excel sync and daily trade logic are unchanged.</div>
 </div>
+
+<div class="card" id="supabaseBackupCard">
+  <div class="logbook-title-row" style="margin-bottom:10px">
+    <div>
+      <div class="title" style="margin:0">SUPABASE TABLES BACKUP &amp; MIGRATION EXPORT</div>
+      <div class="sub">Download all 12 Supabase tables (CSV + JSON) and the complete SQL table-creation script anytime so you can register &amp; restore a new Supabase project in minutes.</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="btn light" onclick="loadSupabaseBackupStatus()">↻ CHECK ROW COUNTS</button>
+      <a href="/api/admin/supabase-backup/schema.sql"><button type="button" class="btn" style="background:#052d70">⬇ DOWNLOAD SQL SCHEMA (.SQL)</button></a>
+      <a href="/api/admin/supabase-backup/download-all"><button type="button" class="btn green">⬇ DOWNLOAD ALL TABLES (FULL ZIP)</button></a>
+    </div>
+  </div>
+  <div class="table-wrap" style="max-height:460px">
+    <table id="supabaseBackupTable" style="min-width:760px">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Supabase Table / View Name</th>
+          <th>Type</th>
+          <th>Purpose</th>
+          <th style="text-align:right">Live Rows</th>
+          <th>Status</th>
+          <th>Direct Download</th>
+        </tr>
+      </thead>
+      <tbody id="supabaseBackupTableBody">
+        <tr data-sb-table="admin_otp_codes"><td>1</td><td style="font-weight:800;color:#052d70">admin_otp_codes</td><td><span class="pill">TABLE</span></td><td>Admin 2FA / OTP verification logs</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/admin_otp_codes"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="admins"><td>2</td><td style="font-weight:800;color:#052d70">admins</td><td><span class="pill">TABLE</span></td><td>Admin &amp; supervisor credentials / alert IDs</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/admins"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="aging"><td>3</td><td style="font-weight:800;color:#052d70">aging</td><td><span class="pill">TABLE</span></td><td>Client T-3 to T-8 aging snapshot</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/aging"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="aging_90days"><td>4</td><td style="font-weight:800;color:#052d70">aging_90days</td><td><span class="pill">TABLE</span></td><td>Client 70–90 days aging &amp; collateral snapshot</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/aging_90days"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="brk"><td>5</td><td style="font-weight:800;color:#052d70">brk</td><td><span class="pill">TABLE</span></td><td>Brokerage records</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/brk"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="client_financial_details"><td>6</td><td style="font-weight:800;color:#052d70">client_financial_details</td><td><span class="pill">TABLE</span></td><td>Client debit, credit, MTF &amp; pledge ledger</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/client_financial_details"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="client_financial_details_ordered"><td>7</td><td style="font-weight:800;color:#052d70">client_financial_details_ordered</td><td><span class="pill" style="background:#fef3c7;color:#92400e">VIEW</span></td><td>Ordered financial details view</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/client_financial_details_ordered"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="clients"><td>8</td><td style="font-weight:800;color:#052d70">clients</td><td><span class="pill">TABLE</span></td><td>All registered client master &amp; login status</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/clients"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="holdings"><td>9</td><td style="font-weight:800;color:#052d70">holdings</td><td><span class="pill">TABLE</span></td><td>All active client portfolio holdings &amp; hide flags</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/holdings"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="profit_milestone_log"><td>10</td><td style="font-weight:800;color:#052d70">profit_milestone_log</td><td><span class="pill">TABLE</span></td><td>Profit milestone alert history</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/profit_milestone_log"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="symbol_master"><td>11</td><td style="font-weight:800;color:#052d70">symbol_master</td><td><span class="pill">TABLE</span></td><td>Scrip master, BSE/NSE codes &amp; sector mapping</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/symbol_master"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+        <tr data-sb-table="trade_logs"><td>12</td><td style="font-weight:800;color:#052d70">trade_logs</td><td><span class="pill">TABLE</span></td><td>Immutable BUY / SELL / MODIFY trade audit log</td><td style="text-align:right" class="sb-count">—</td><td class="sb-status">Ready</td><td><a href="/api/admin/supabase-backup/table/trade_logs"><button type="button" class="btn green" style="padding:5px 9px;font-size:10px">⬇ CSV</button></a></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="sub" style="margin-top:8px">
+    <b>How to migrate to a new Supabase project:</b> 1) Click <b>DOWNLOAD ALL TABLES (FULL ZIP)</b>. 2) Open the new Supabase SQL Editor and run <code>00_CREATE_ALL_TABLES_SCHEMA.sql</code> from the ZIP. 3) Import each CSV file from the <code>csv/</code> folder into its matching table.
+  </div>
+</div>
+<script id="supabase-backup-table-script">
+async function loadSupabaseBackupStatus() {
+  const rows = document.querySelectorAll('#supabaseBackupTableBody tr[data-sb-table]');
+  rows.forEach(tr => {
+    const st = tr.querySelector('.sb-status');
+    if (st) st.textContent = 'Checking...';
+  });
+  try {
+    const res = await fetch('/api/admin/supabase-backup/status?_=' + Date.now(), { credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || 'Status check failed');
+    const byName = {};
+    (data.tables || []).forEach(t => { byName[t.table] = t; });
+    rows.forEach(tr => {
+      const tbl = tr.dataset.sbTable;
+      const info = byName[tbl];
+      const cntEl = tr.querySelector('.sb-count');
+      const stEl = tr.querySelector('.sb-status');
+      if (!info) return;
+      if (cntEl) cntEl.textContent = Number(info.count || 0).toLocaleString('en-IN');
+      if (stEl) {
+        stEl.textContent = info.available ? '✔ Active' : '⚠ Missing / Empty';
+        stEl.style.color = info.available ? '#128a43' : '#b45309';
+        stEl.style.fontWeight = '800';
+      }
+    });
+  } catch (err) {
+    rows.forEach(tr => {
+      const st = tr.querySelector('.sb-status');
+      if (st) st.textContent = 'Ready';
+    });
+  }
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', loadSupabaseBackupStatus);
+} else {
+  loadSupabaseBackupStatus();
+}
+</script>
 </div>
 
 </div>
