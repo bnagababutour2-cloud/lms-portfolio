@@ -5077,7 +5077,8 @@ def hide_selected_holdings():
     supervisor_id = session.get("supervisor_id")
     session_client = str(session.get("client_id") or "").strip()
     if supervisor_id:
-        actor_type, account, auth_error = _require_supervisor(can_manage=True)
+        actor_type = "supervisor"
+        account, auth_error = _require_supervisor(can_manage=True)
         if auth_error:
             return auth_error
     elif session_client:
@@ -5102,8 +5103,16 @@ def hide_selected_holdings():
             r_int = supabase.table("holdings").select("id,portfolio_id,client_id").in_("id", int_ids).execute()
             fetched.extend(r_int.data or [])
         if str_ids:
-            r_str = supabase.table("holdings").select("id,portfolio_id,client_id").in_("id", str_ids).execute()
-            fetched.extend(r_str.data or [])
+            try:
+                r_str = supabase.table("holdings").select("id,portfolio_id,client_id").in_("id", str_ids).execute()
+                fetched.extend(r_str.data or [])
+            except Exception:
+                pass
+            try:
+                r_pid = supabase.table("holdings").select("id,portfolio_id,client_id").in_("portfolio_id", str_ids).execute()
+                fetched.extend(r_pid.data or [])
+            except Exception:
+                pass
 
         by_key = {}
         for r in fetched:
@@ -5127,9 +5136,11 @@ def hide_selected_holdings():
             matched_rows.append((key, row))
 
         if matched_rows:
-            target_db_ids = [r.get("id") for _, r in matched_rows if r.get("id") is not None]
+            target_db_ids = list(dict.fromkeys(r.get("id") for _, r in matched_rows if r.get("id") is not None))
             if target_db_ids:
-                supabase.table("holdings").update({"hide": hide_value}).in_("id", target_db_ids).execute()
+                upd_res = supabase.table("holdings").update({"hide": hide_value}).in_("id", target_db_ids).execute()
+                if upd_res.data is not None and len(upd_res.data) == 0:
+                    raise RuntimeError("Supabase did not update any holdings rows. Check the 'hide' column and RLS policies on public.holdings.")
             updated_ids = [k for k, _ in matched_rows]
 
         if failed and not updated_ids:
@@ -5183,7 +5194,8 @@ def delete_selected_holdings():
     supervisor_id = session.get("supervisor_id")
     session_client = str(session.get("client_id") or "").strip()
     if supervisor_id:
-        actor_type, account, auth_error = _require_supervisor(can_manage=True)
+        actor_type = "supervisor"
+        account, auth_error = _require_supervisor(can_manage=True)
         if auth_error:
             return auth_error
     elif session_client:
