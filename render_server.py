@@ -856,7 +856,7 @@ class _PostgresQuery:
         allowed_tables = {
             "admin_otp_codes", "admins", "aging", "aging_90days", "brk",
             "client_financial_details", "client_financial_details_ordered",
-            "clients", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
+            "clients", "dormat", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
         }
         if self.table not in allowed_tables:
             raise RuntimeError(f"Unsupported table: {self.table}")
@@ -1932,21 +1932,35 @@ def admin_dormat_status():
             for c in _filter_supervisor_clients(supervisor_id, _load_all_clients())
             if str(c.get("client_id") or "").strip()
         }
-        result = supabase.table("dormat").select(
-            "client_id,doj,ltd,non_trade_days,active"
-        ).execute()
+        # Read every dormat row in pages. The table currently contains more
+        # than 1,000 records, while the Supabase Data API may cap one response.
+        # range() is supported by both the Supabase client and our PostgreSQL
+        # compatibility client.
         rows = []
-        for row in (result.data or []):
-            cid = str(row.get("client_id") or "").strip()
-            if cid and cid.lower() in allowed_clients:
-                rows.append({
-                    "client_id": cid,
-                    "doj": row.get("doj"),
-                    "ltd": row.get("ltd"),
-                    "non_trade_days": row.get("non_trade_days"),
-                    "active": row.get("active")
-                })
-        return jsonify({"success": True, "clients": rows})
+        page_size = 1000
+        start = 0
+        while True:
+            result = (
+                supabase.table("dormat")
+                .select("client_id,doj,ltd,non_trade_days,active")
+                .range(start, start + page_size - 1)
+                .execute()
+            )
+            page = result.data or []
+            for row in page:
+                cid = str(row.get("client_id") or "").strip()
+                if cid and cid.lower() in allowed_clients:
+                    rows.append({
+                        "client_id": cid,
+                        "doj": row.get("doj"),
+                        "ltd": row.get("ltd"),
+                        "non_trade_days": row.get("non_trade_days"),
+                        "active": row.get("active")
+                    })
+            if len(page) < page_size:
+                break
+            start += page_size
+        return jsonify({"success": True, "clients": rows, "count": len(rows)})
     except Exception as exc:
         return jsonify({"success": False, "message": str(exc)}), 500
 
