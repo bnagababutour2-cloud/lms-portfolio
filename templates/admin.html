@@ -3304,10 +3304,9 @@ window.handleAdminStatusAction=async function(targetStatus, btn){
   ensureStatusPortfolioRows();
   updateAdminQuickFilterButtons();
   filterPortfolio();
-  if(typeof renderLogbookClients==='function'){
-    currentLogbookCatFilter=adminStatusFilter;
-    document.querySelectorAll('[data-logcat]').forEach(b=>b.classList.toggle('active',b.dataset.logcat===currentLogbookCatFilter));
-    renderLogbookClients();
+  if(typeof window.setLogbookCatFilter==='function'){
+    const logbookCategory = adminStatusFilter==='dormant' ? 'dormat' : adminStatusFilter;
+    window.setLogbookCatFilter(logbookCategory || 'all', null);
   }
 };
 
@@ -3615,7 +3614,7 @@ async function setSelectedPasswords(){
      case 'active': return status==='active';
      case 'inactive': return status==='inactive';
      case 'alert-dormat': return status==='alert-dormat';
-     case 'dormat': return status==='dormant' || status==='dormat';
+     case 'dormat': case 'dormant': return status==='dormant' || status==='dormat';
      case '10': return cid.startsWith('10');
      case '12': return cid.startsWith('12');
      case '13': return cid.startsWith('13');
