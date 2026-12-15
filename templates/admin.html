@@ -3230,13 +3230,19 @@ function getEffectiveClientStatus(clientId){
   return 'dormant';
 }
 
-async function loadDormatStatuses(force=false){
+async function loadDormatStatuses(force=false, silent=false){
   if(dormatStatusLoaded && !force) return dormatStatusMap;
   if(dormatStatusLoadPromise && !force) return dormatStatusLoadPromise;
   dormatStatusLoadPromise=(async()=>{
     const response=await fetch('/api/admin/dormat-status',{credentials:'same-origin',cache:'no-store'});
-    const data=await response.json();
-    if(!response.ok || !data.success) throw new Error(data.message||'Could not load dormat status table');
+    const raw=await response.text();
+    let data={};
+    try{data=raw?JSON.parse(raw):{};}catch(_){
+      throw new Error('Server returned a non-JSON response (HTTP '+response.status+').');
+    }
+    if(!response.ok || !data.success){
+      throw new Error(data.message||data.error||('HTTP '+response.status));
+    }
     const next=new Map();
     (data.clients||[]).forEach(row=>{
       const cid=String(row.client_id||'').trim().toLowerCase();
@@ -3247,10 +3253,11 @@ async function loadDormatStatuses(force=false){
     ensureStatusPortfolioRows();
     filterPortfolio();
     if(typeof renderLogbookClients==='function') renderLogbookClients();
+    console.info('Dormat statuses loaded:',next.size,'clients');
     return dormatStatusMap;
   })().catch(err=>{
     console.error('Dormat status load failed:',err);
-    alert('Could not load Supabase dormat table. Status filters were not applied.');
+    if(!silent) alert('Could not load Supabase dormat table: '+(err.message||err)+'\nStatus filters were not applied.');
     throw err;
   }).finally(()=>{dormatStatusLoadPromise=null;});
   return dormatStatusLoadPromise;
@@ -3366,7 +3373,7 @@ window.togglePrimeClients=function(btn){
 loadLiveView();
 if(liveViewMode!=='focus') window.__focusLiveIds=null;
 // Load the Supabase dormat status source without changing other page startup logic.
-loadDormatStatuses().catch(()=>{});
+loadDormatStatuses(false,true).catch(()=>{});
 
 window.__applyAdminLiveView=applyLiveView;
 
