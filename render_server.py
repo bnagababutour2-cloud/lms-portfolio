@@ -856,7 +856,7 @@ class _PostgresQuery:
         allowed_tables = {
             "admin_otp_codes", "admins", "aging", "aging_90days", "brk",
             "client_financial_details", "client_financial_details_ordered",
-            "clients", "dormat", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
+            "clients", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
         }
         if self.table not in allowed_tables:
             raise RuntimeError(f"Unsupported table: {self.table}")
@@ -1919,7 +1919,6 @@ def admin_portfolio():
 # ============================================================
 @app.route("/api/admin/dormat-status", methods=["GET"])
 def admin_dormat_status():
-    """Return supervisor-scoped client dormancy data from public.dormat."""
     account, auth_error = _require_supervisor()
     if auth_error:
         return auth_error
@@ -1928,31 +1927,28 @@ def admin_dormat_status():
         return db_error
     try:
         supervisor_id = session.get("supervisor_id")
-        clients = _filter_supervisor_clients(supervisor_id, _load_all_clients())
-        result = supabase.table("dormat").select("client_id,non_trade_days,doj,ltd,active").execute()
-        dormat_by_id = {
-            str(row.get("client_id") or "").strip().lower(): row
-            for row in (result.data or [])
-            if str(row.get("client_id") or "").strip()
+        allowed_clients = {
+            str(c.get("client_id") or "").strip().lower()
+            for c in _filter_supervisor_clients(supervisor_id, _load_all_clients())
+            if str(c.get("client_id") or "").strip()
         }
+        result = supabase.table("dormat").select(
+            "client_id,doj,ltd,non_trade_days,active"
+        ).execute()
         rows = []
-        for client in clients:
-            cid = str(client.get("client_id") or "").strip()
-            if not cid or not _supervisor_can_view(supervisor_id, cid):
-                continue
-            record = dormat_by_id.get(cid.lower())
-            if record:
+        for row in (result.data or []):
+            cid = str(row.get("client_id") or "").strip()
+            if cid and cid.lower() in allowed_clients:
                 rows.append({
                     "client_id": cid,
-                    "non_trade_days": record.get("non_trade_days"),
-                    "doj": record.get("doj"),
-                    "ltd": record.get("ltd"),
-                    "active": record.get("active"),
+                    "doj": row.get("doj"),
+                    "ltd": row.get("ltd"),
+                    "non_trade_days": row.get("non_trade_days"),
+                    "active": row.get("active")
                 })
-        return jsonify({"success": True, "clients": rows, "source": "dormat"})
+        return jsonify({"success": True, "clients": rows})
     except Exception as exc:
-        traceback.print_exc()
-        return jsonify({"success": False, "message": "Could not load Supabase dormat status.", "error": str(exc)}), 500
+        return jsonify({"success": False, "message": str(exc)}), 500
 
 
 @app.route("/api/admin/trade-recency", methods=["GET"])
