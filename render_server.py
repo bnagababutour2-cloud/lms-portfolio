@@ -1917,69 +1917,6 @@ def admin_portfolio():
 # DESKTOP ADMIN: TRADE-RECENCY FILTERS + CLIENT PORTFOLIO ANALYTICS
 # Additive endpoints only; existing portfolio and trade processing remain intact.
 # ============================================================
-
-
-
-# ============================================================
-# DESKTOP ADMIN: DORMAT STATUS COUNTS
-# Additive endpoint for the four Admin status buttons.
-# Uses the existing supervisor authentication and client-visibility rules.
-# ============================================================
-@app.route("/api/admin/dormat-status", methods=["GET"])
-def admin_dormat_status():
-    account, auth_error = _require_supervisor()
-    if auth_error:
-        return auth_error
-    db_error = _require_db()
-    if db_error:
-        return db_error
-
-    try:
-        supervisor_id = session.get("supervisor_id")
-        visible_clients = _filter_supervisor_clients(
-            supervisor_id, _load_all_clients()
-        )
-        allowed_ids = {
-            str(row.get("client_id") or "").strip().lower()
-            for row in visible_clients
-            if str(row.get("client_id") or "").strip()
-        }
-
-        rows = []
-        page_size = 1000
-        start = 0
-        while True:
-            result = (
-                supabase.table("dormat")
-                .select("client_id,doj,ltd,non_trade_days,active")
-                .range(start, start + page_size - 1)
-                .execute()
-            )
-            page = result.data or []
-            for row in page:
-                client_id = str(row.get("client_id") or "").strip()
-                if client_id and client_id.lower() in allowed_ids:
-                    rows.append({
-                        "client_id": client_id,
-                        "doj": row.get("doj"),
-                        "ltd": row.get("ltd"),
-                        "non_trade_days": row.get("non_trade_days"),
-                        "active": row.get("active"),
-                    })
-            if len(page) < page_size:
-                break
-            start += page_size
-
-        return jsonify({"success": True, "clients": rows})
-    except Exception as exc:
-        traceback.print_exc()
-        return jsonify({
-            "success": False,
-            "message": "Could not load Dormat status records.",
-            "error": str(exc),
-        }), 500
-
-
 @app.route("/api/admin/trade-recency", methods=["GET"])
 def admin_trade_recency():
     account, auth_error = _require_supervisor()
