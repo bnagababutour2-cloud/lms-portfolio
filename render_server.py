@@ -856,7 +856,7 @@ class _PostgresQuery:
         allowed_tables = {
             "admin_otp_codes", "admins", "aging", "aging_90days", "brk",
             "client_financial_details", "client_financial_details_ordered",
-            "clients", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
+            "clients", "dormat", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
         }
         if self.table not in allowed_tables:
             raise RuntimeError(f"Unsupported table: {self.table}")
@@ -1917,6 +1917,44 @@ def admin_portfolio():
 # DESKTOP ADMIN: TRADE-RECENCY FILTERS + CLIENT PORTFOLIO ANALYTICS
 # Additive endpoints only; existing portfolio and trade processing remain intact.
 # ============================================================
+@app.route("/api/admin/dormat-status", methods=["GET"])
+def admin_dormat_status():
+    """Return supervisor-scoped client dormancy data from public.dormat."""
+    account, auth_error = _require_supervisor()
+    if auth_error:
+        return auth_error
+    db_error = _require_db()
+    if db_error:
+        return db_error
+    try:
+        supervisor_id = session.get("supervisor_id")
+        clients = _filter_supervisor_clients(supervisor_id, _load_all_clients())
+        result = supabase.table("dormat").select("client_id,non_trade_days,doj,ltd,active").execute()
+        dormat_by_id = {
+            str(row.get("client_id") or "").strip().lower(): row
+            for row in (result.data or [])
+            if str(row.get("client_id") or "").strip()
+        }
+        rows = []
+        for client in clients:
+            cid = str(client.get("client_id") or "").strip()
+            if not cid or not _supervisor_can_view(supervisor_id, cid):
+                continue
+            record = dormat_by_id.get(cid.lower())
+            if record:
+                rows.append({
+                    "client_id": cid,
+                    "non_trade_days": record.get("non_trade_days"),
+                    "doj": record.get("doj"),
+                    "ltd": record.get("ltd"),
+                    "active": record.get("active"),
+                })
+        return jsonify({"success": True, "clients": rows, "source": "dormat"})
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({"success": False, "message": "Could not load Supabase dormat status.", "error": str(exc)}), 500
+
+
 @app.route("/api/admin/trade-recency", methods=["GET"])
 def admin_trade_recency():
     account, auth_error = _require_supervisor()
