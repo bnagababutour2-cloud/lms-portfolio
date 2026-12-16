@@ -1914,6 +1914,85 @@ def admin_portfolio():
 
 
 # ============================================================
+# ADMIN: COUNTS FROM THE SUPABASE DORMAT TABLE
+# Read-only endpoint; does not change existing client or portfolio logic.
+# ============================================================
+@app.route("/api/admin/dormat-counts", methods=["GET"])
+def admin_dormat_counts():
+    account, auth_error = _require_supervisor()
+    if auth_error:
+        return auth_error
+    db_error = _require_db()
+    if db_error:
+        return db_error
+
+    try:
+        supervisor_id = session.get("supervisor_id")
+        page_size = 1000
+        start = 0
+        seen_clients = set()
+        counts = {"active": 0, "inactive": 0, "ad": 0, "dormant": 0}
+
+        # Read all pages because Supabase may cap a single response at 1,000 rows.
+        while True:
+            result = (
+                supabase.table("dormat")
+                .select("client_id,non_trade_days")
+                .order("client_id")
+                .range(start, start + page_size - 1)
+                .execute()
+            )
+            page = result.data or []
+            for row in page:
+                client_id = str(row.get("client_id") or "").strip()
+                if not client_id:
+                    continue
+                client_key = client_id.lower()
+                if client_key in seen_clients or not _supervisor_can_view(supervisor_id, client_id):
+                    continue
+                seen_clients.add(client_key)
+                try:
+                    days = int(float(row.get("non_trade_days")))
+                except (TypeError, ValueError):
+                    continue
+
+                if 0 <= days <= 60:
+                    counts["active"] += 1
+                elif 61 <= days <= 700:
+                    counts["inactive"] += 1
+                elif 701 <= days <= 730:
+                    counts["ad"] += 1
+                elif days > 730:
+                    counts["dormant"] += 1
+
+            if len(page) < page_size:
+                break
+            start += page_size
+
+        response = jsonify({
+            "success": True,
+            "counts": counts,
+            "ranges": {
+                "active": "ACTIVE: 0–60 non-trade days",
+                "inactive": "INACTIVE: 61–700 non-trade days",
+                "ad": "AD: 701–730 non-trade days",
+                "dormant": "DORMAT: above 730 non-trade days",
+            },
+        })
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({
+            "success": False,
+            "message": "Could not load counts from the Supabase dormat table.",
+            "error": str(exc),
+        }), 500
+
+
+# ============================================================
 # DESKTOP ADMIN: TRADE-RECENCY FILTERS + CLIENT PORTFOLIO ANALYTICS
 # Additive endpoints only; existing portfolio and trade processing remain intact.
 # ============================================================
