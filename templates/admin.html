@@ -1528,7 +1528,8 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
   </div>
 </div>
 
-<div class="card" id="inlineScreenerCard" style="padding:0;overflow:hidden">
+<div class="screener-dormat-row" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch;margin-bottom:16px">
+<div class="card" id="inlineScreenerCard" style="padding:0;overflow:hidden;margin-bottom:0">
   <div style="background:#052d70;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
     <div style="min-width:0;display:flex;align-items:center;gap:10px">
       <strong style="font-size:14px;letter-spacing:.4px">STOCK SCREENER &amp; FUNDAMENTALS</strong>
@@ -1543,6 +1544,62 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     <iframe id="inlineScreenerFrame" title="Stock Screener & Fundamentals" src="/screener-window?symbol=SUZLON" style="width:100%;height:100%;border:0;display:block"></iframe>
   </div>
 </div>
+<div class="card" id="dormatDetailsCard" style="margin-bottom:0;display:flex;flex-direction:column">
+  <div class="logbook-title-row" style="margin-bottom:10px">
+    <div>
+      <div class="title" style="margin:0">Dormat Details</div>
+      <div class="sub">Client dormant &amp; non-trade day status snapshot</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="dormatTableSearch" placeholder="Search Client ID..." oninput="filterDormatTable()"
+             style="padding:7px 10px;border:1px solid #cbd9e8;border-radius:7px;font-size:12px;width:190px">
+      <button type="button" class="btn light" style="padding:7px 10px;font-size:11px"
+              onclick="document.getElementById('dormatTableSearch').value='';filterDormatTable()">CLEAR</button>
+      <span class="pill" id="dormatTableCount">0 records</span>
+    </div>
+  </div>
+  <div class="table-wrap" style="max-height:780px;flex:1">
+    <table id="dormatTable" style="min-width:780px">
+      <thead>
+        <tr>
+          <th>Client ID</th>
+          <th>Client Name</th>
+          <th>Status</th>
+          <th>Doj</th>
+          <th>Equity_trade</th>
+          <th>Mtf_trade</th>
+          <th style="text-align:right">Non trade days</th>
+        </tr>
+      </thead>
+      <tbody id="dormatTableBody">
+        <tr><td colspan="7" style="text-align:center;padding:16px;color:#60748a">No dormat records loaded yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</div>
+<style id="screener-dormat-side-by-side-style">
+@media(max-width:1100px){
+  .screener-dormat-row{grid-template-columns:1fr!important}
+}
+</style>
+<script id="dormat-table-filter-script">
+function filterDormatTable() {
+  const q = String(document.getElementById('dormatTableSearch')?.value || '').trim().toLowerCase();
+  const tbody = document.getElementById('dormatTableBody');
+  if (!tbody) return;
+  const rows = [...tbody.querySelectorAll('tr[data-dormat-client]')];
+  let shown = 0;
+  rows.forEach(r => {
+    const cid = String(r.dataset.dormatClient || '').toLowerCase();
+    const ok = !q || cid.includes(q);
+    r.style.display = ok ? '' : 'none';
+    if (ok) shown++;
+  });
+  const badge = document.getElementById('dormatTableCount');
+  if (badge) badge.textContent = shown + ' records';
+}
+</script>
 
 <div class="card"><div class="title">Client Information</div><div class="sub">Select clients to view their portfolio.</div>
 <div class="selectbar"><button class="btn light" onclick="selectAllClients()">SELECT ALL CLIENTS</button><button class="btn light" onclick="clearClientSelection()">CLEAR</button><button class="btn" onclick="viewSelectedClients()">VIEW SELECTED</button><span class="pill" id="clientCount">0 selected</span></div>
