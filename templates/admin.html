@@ -1559,20 +1559,21 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     </div>
   </div>
   <div class="table-wrap" style="max-height:780px;flex:1">
-    <table id="dormatTable" style="min-width:780px">
+    <table id="dormatTable" style="min-width:1120px">
       <thead>
         <tr>
-          <th>Client ID</th>
-          <th>Client Name</th>
-          <th>Status</th>
-          <th>Doj</th>
-          <th>Equity_trade</th>
-          <th>Mtf_trade</th>
-          <th style="text-align:right">Non trade days</th>
+          <th>client_id</th>
+          <th>doj</th>
+          <th>ltd</th>
+          <th>non_trade_days</th>
+          <th>active</th>
+          <th>equity_trade</th>
+          <th>mtf_trade</th>
+          <th>total_trade</th>
         </tr>
       </thead>
       <tbody id="dormatTableBody">
-        <tr><td colspan="7" style="text-align:center;padding:16px;color:#60748a">No dormat records loaded yet.</td></tr>
+        <tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">No dormat records loaded yet.</td></tr>
       </tbody>
     </table>
   </div>
@@ -1587,6 +1588,13 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 (function(){
   const escDormat = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let dormatRecords = [];
+  const valueOf = (item, key) => {
+    if (Object.prototype.hasOwnProperty.call(item, key)) return item[key];
+    const wanted = key.replace(/[^a-z0-9]/gi, '').toLowerCase();
+    const found = Object.keys(item).find(k => k.replace(/[^a-z0-9]/gi, '').toLowerCase() === wanted);
+    return found ? item[found] : null;
+  };
+  const displayValue = value => value === null || value === undefined || value === '' ? '-' : String(value);
 
   window.filterDormatTable = function() {
     const q = String(document.getElementById('dormatTableSearch')?.value || '').trim().toLowerCase();
@@ -1596,9 +1604,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     let shown = 0;
     rows.forEach(r => {
       const cid = String(r.dataset.dormatClient || '').toLowerCase();
-      const cname = String(r.dataset.dormatName || '').toLowerCase();
-      const st = String(r.dataset.dormatStatus || '').toLowerCase();
-      const ok = !q || cid.includes(q) || cname.includes(q) || st.includes(q);
+      const ok = !q || cid.includes(q);
       r.style.display = ok ? '' : 'none';
       if (ok) shown++;
     });
@@ -1611,31 +1617,17 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     if (!tbody) return;
     dormatRecords = Array.isArray(list) ? list : [];
     if (!dormatRecords.length) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#60748a">No dormat records found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">No dormat records found.</td></tr>';
       const badge = document.getElementById('dormatTableCount');
       if (badge) badge.textContent = '0 records';
       return;
     }
     tbody.innerHTML = dormatRecords.map(item => {
-      const cid = String(item.client_id ?? item.client_code ?? item.id ?? '').trim();
-      const cname = String(item.client_name ?? item.name ?? '-').trim() || '-';
-      const status = String(item.status ?? item.dormat_status ?? item.category ?? '-').trim() || '-';
-      const doj = String(item.doj ?? item.date_of_joining ?? item.joined_date ?? '-').trim() || '-';
-      const eqTrade = String(item.equity_trade ?? item.eq_trade ?? '-').trim() || '-';
-      const mtfTrade = String(item.mtf_trade ?? '-').trim() || '-';
-      const nonTradeRaw = item.non_trade_days ?? item.non_trading_days ?? item.days_since_trade ?? '-';
-      const nonTradeNum = Number(nonTradeRaw);
-      const nonTradeDisplay = (nonTradeRaw !== '-' && nonTradeRaw !== '' && Number.isFinite(nonTradeNum))
-        ? nonTradeNum.toLocaleString('en-IN')
-        : (String(nonTradeRaw || '-').trim() || '-');
-      return `<tr data-dormat-client="${escDormat(cid.toLowerCase())}" data-dormat-name="${escDormat(cname.toLowerCase())}" data-dormat-status="${escDormat(status.toLowerCase())}">
-        <td style="font-weight:800;color:#052d70">${escDormat(cid || '-')}</td>
-        <td>${escDormat(cname)}</td>
-        <td>${escDormat(status)}</td>
-        <td>${escDormat(doj)}</td>
-        <td>${escDormat(eqTrade)}</td>
-        <td>${escDormat(mtfTrade)}</td>
-        <td style="text-align:right">${escDormat(nonTradeDisplay)}</td>
+      const cid = displayValue(valueOf(item, 'client_id'));
+      const fields = ['doj','ltd','non_trade_days','active','equity_trade','mtf_trade','total_trade'];
+      const cells = fields.map(key => `<td>${escDormat(displayValue(valueOf(item, key)))}</td>`).join('');
+      return `<tr data-dormat-client="${escDormat(cid.toLowerCase())}">
+        <td style="font-weight:800;color:#052d70">${escDormat(cid)}</td>${cells}
       </tr>`;
     }).join('');
     window.filterDormatTable();
@@ -1643,38 +1635,24 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 
   async function loadDormatDetails() {
     const tbody = document.getElementById('dormatTableBody');
-    if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#60748a">Loading dormat details...</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">Loading dormat details...</td></tr>';
+    try {
+      const res = await fetch('/api/admin/dormat-details?_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) throw new Error('Dormat details request failed: ' + res.status);
+      const data = await res.json();
+      const list = data.records || data.data || [];
+      if (!data.success || !Array.isArray(list)) throw new Error(data.message || 'Invalid dormat details response');
+      renderDormatRows(list);
+    } catch (error) {
+      console.error('[Dormat details]', error);
+      if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#b45309">Unable to load Dormat details from Supabase.</td></tr>';
+      const badge = document.getElementById('dormatTableCount');
+      if (badge) badge.textContent = '0 records';
     }
-    const endpoints = [
-      '/api/admin/dormat-details?_=' + Date.now(),
-      '/api/admin/dormat-clients?_=' + Date.now(),
-      '/api/admin/dormat-counts?_=' + Date.now()
-    ];
-    for (const url of endpoints) {
-      try {
-        const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
-        if (!res.ok) continue;
-        const data = await res.json();
-        const list = data.records || data.data || data.clients || data.rows || data.dormat || [];
-        if (Array.isArray(list) && list.length > 0) {
-          renderDormatRows(list);
-          return;
-        }
-      } catch (_e) {}
-    }
-    if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#b45309">No dormat records endpoint responded with rows yet.</td></tr>';
-    }
-    const badge = document.getElementById('dormatTableCount');
-    if (badge) badge.textContent = '0 records';
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', loadDormatDetails);
-  } else {
-    loadDormatDetails();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadDormatDetails);
+  else loadDormatDetails();
 })();
 </script>
 
