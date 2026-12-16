@@ -1528,8 +1528,8 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
   </div>
 </div>
 
-<div class="screener-dormat-row" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch;margin-bottom:16px">
-<div class="card" id="inlineScreenerCard" style="padding:0;overflow:hidden;margin-bottom:0">
+<div class="screener-dormat-row" style="display:grid;grid-template-columns:minmax(0,30fr) minmax(0,70fr);gap:14px;align-items:stretch;margin-bottom:16px">
+<div class="card" id="inlineScreenerCard" style="padding:0;overflow:hidden;margin-bottom:0;min-width:0">
   <div style="background:#052d70;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
     <div style="min-width:0;display:flex;align-items:center;gap:10px">
       <strong style="font-size:14px;letter-spacing:.4px">STOCK SCREENER &amp; FUNDAMENTALS</strong>
@@ -1544,7 +1544,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     <iframe id="inlineScreenerFrame" title="Stock Screener & Fundamentals" src="/screener-window?symbol=SUZLON" style="width:100%;height:100%;border:0;display:block"></iframe>
   </div>
 </div>
-<div class="card" id="dormatDetailsCard" style="margin-bottom:0;display:flex;flex-direction:column">
+<div class="card" id="dormatDetailsCard" style="margin-bottom:0;display:flex;flex-direction:column;min-width:0">
   <div class="logbook-title-row" style="margin-bottom:10px">
     <div>
       <div class="title" style="margin:0">Dormat Details</div>
@@ -1584,21 +1584,98 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 }
 </style>
 <script id="dormat-table-filter-script">
-function filterDormatTable() {
-  const q = String(document.getElementById('dormatTableSearch')?.value || '').trim().toLowerCase();
-  const tbody = document.getElementById('dormatTableBody');
-  if (!tbody) return;
-  const rows = [...tbody.querySelectorAll('tr[data-dormat-client]')];
-  let shown = 0;
-  rows.forEach(r => {
-    const cid = String(r.dataset.dormatClient || '').toLowerCase();
-    const ok = !q || cid.includes(q);
-    r.style.display = ok ? '' : 'none';
-    if (ok) shown++;
-  });
-  const badge = document.getElementById('dormatTableCount');
-  if (badge) badge.textContent = shown + ' records';
-}
+(function(){
+  const escDormat = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let dormatRecords = [];
+
+  window.filterDormatTable = function() {
+    const q = String(document.getElementById('dormatTableSearch')?.value || '').trim().toLowerCase();
+    const tbody = document.getElementById('dormatTableBody');
+    if (!tbody) return;
+    const rows = [...tbody.querySelectorAll('tr[data-dormat-client]')];
+    let shown = 0;
+    rows.forEach(r => {
+      const cid = String(r.dataset.dormatClient || '').toLowerCase();
+      const cname = String(r.dataset.dormatName || '').toLowerCase();
+      const st = String(r.dataset.dormatStatus || '').toLowerCase();
+      const ok = !q || cid.includes(q) || cname.includes(q) || st.includes(q);
+      r.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    const badge = document.getElementById('dormatTableCount');
+    if (badge) badge.textContent = shown + ' records';
+  };
+
+  function renderDormatRows(list) {
+    const tbody = document.getElementById('dormatTableBody');
+    if (!tbody) return;
+    dormatRecords = Array.isArray(list) ? list : [];
+    if (!dormatRecords.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#60748a">No dormat records found.</td></tr>';
+      const badge = document.getElementById('dormatTableCount');
+      if (badge) badge.textContent = '0 records';
+      return;
+    }
+    tbody.innerHTML = dormatRecords.map(item => {
+      const cid = String(item.client_id ?? item.client_code ?? item.id ?? '').trim();
+      const cname = String(item.client_name ?? item.name ?? '-').trim() || '-';
+      const status = String(item.status ?? item.dormat_status ?? item.category ?? '-').trim() || '-';
+      const doj = String(item.doj ?? item.date_of_joining ?? item.joined_date ?? '-').trim() || '-';
+      const eqTrade = String(item.equity_trade ?? item.eq_trade ?? '-').trim() || '-';
+      const mtfTrade = String(item.mtf_trade ?? '-').trim() || '-';
+      const nonTradeRaw = item.non_trade_days ?? item.non_trading_days ?? item.days_since_trade ?? '-';
+      const nonTradeNum = Number(nonTradeRaw);
+      const nonTradeDisplay = (nonTradeRaw !== '-' && nonTradeRaw !== '' && Number.isFinite(nonTradeNum))
+        ? nonTradeNum.toLocaleString('en-IN')
+        : (String(nonTradeRaw || '-').trim() || '-');
+      return `<tr data-dormat-client="${escDormat(cid.toLowerCase())}" data-dormat-name="${escDormat(cname.toLowerCase())}" data-dormat-status="${escDormat(status.toLowerCase())}">
+        <td style="font-weight:800;color:#052d70">${escDormat(cid || '-')}</td>
+        <td>${escDormat(cname)}</td>
+        <td>${escDormat(status)}</td>
+        <td>${escDormat(doj)}</td>
+        <td>${escDormat(eqTrade)}</td>
+        <td>${escDormat(mtfTrade)}</td>
+        <td style="text-align:right">${escDormat(nonTradeDisplay)}</td>
+      </tr>`;
+    }).join('');
+    window.filterDormatTable();
+  }
+
+  async function loadDormatDetails() {
+    const tbody = document.getElementById('dormatTableBody');
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#60748a">Loading dormat details...</td></tr>';
+    }
+    const endpoints = [
+      '/api/admin/dormat-details?_=' + Date.now(),
+      '/api/admin/dormat-clients?_=' + Date.now(),
+      '/api/admin/dormat-counts?_=' + Date.now()
+    ];
+    for (const url of endpoints) {
+      try {
+        const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) continue;
+        const data = await res.json();
+        const list = data.records || data.data || data.clients || data.rows || data.dormat || [];
+        if (Array.isArray(list) && list.length > 0) {
+          renderDormatRows(list);
+          return;
+        }
+      } catch (_e) {}
+    }
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#b45309">No dormat records endpoint responded with rows yet.</td></tr>';
+    }
+    const badge = document.getElementById('dormatTableCount');
+    if (badge) badge.textContent = '0 records';
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', loadDormatDetails);
+  } else {
+    loadDormatDetails();
+  }
+})();
 </script>
 
 <div class="card"><div class="title">Client Information</div><div class="sub">Select clients to view their portfolio.</div>
