@@ -856,7 +856,7 @@ class _PostgresQuery:
         allowed_tables = {
             "admin_otp_codes", "admins", "aging", "aging_90days", "brk",
             "client_financial_details", "client_financial_details_ordered",
-            "clients", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
+            "clients", "dormat", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
         }
         if self.table not in allowed_tables:
             raise RuntimeError(f"Unsupported table: {self.table}")
@@ -1937,24 +1937,35 @@ def admin_dormat_counts():
         while True:
             result = (
                 supabase.table("dormat")
-                .select("client_id,non_trade_days")
+                # Read the table's actual columns. Some versions of the dormat
+                # table use a suffixed name such as non_trade_days_int.
+                .select("*")
                 .order("client_id")
                 .range(start, start + page_size - 1)
                 .execute()
             )
             page = result.data or []
             for row in page:
-                client_id = str(row.get("client_id") or "").strip()
+                client_id = str(row.get("client_id") or row.get("client_code") or "").strip()
                 if not client_id:
                     continue
                 client_key = client_id.lower()
                 if client_key in seen_clients or not _supervisor_can_view(supervisor_id, client_id):
                     continue
-                seen_clients.add(client_key)
+
+                # Resolve the non-trade-days field from the real Supabase row,
+                # allowing common schema suffixes (e.g. non_trade_days_int).
+                days_value = None
+                for column_name, column_value in row.items():
+                    normalized_name = re.sub(r"[^a-z0-9]", "", str(column_name).lower())
+                    if normalized_name.startswith("nontradedays"):
+                        days_value = column_value
+                        break
                 try:
-                    days = int(float(row.get("non_trade_days")))
+                    days = int(float(days_value))
                 except (TypeError, ValueError):
                     continue
+                seen_clients.add(client_key)
 
                 if 0 <= days <= 60:
                     counts["active"] += 1
@@ -1987,7 +1998,7 @@ def admin_dormat_counts():
         traceback.print_exc()
         return jsonify({
             "success": False,
-            "message": "Could not load counts from the Supabase dormat table.",
+            "message": "Could not load counts from the Supabase dormat table. Check Supabase project availability and the dormat table columns.",
             "error": str(exc),
         }), 500
 
