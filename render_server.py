@@ -1914,6 +1914,66 @@ def admin_portfolio():
 
 
 # ============================================================
+# ADMIN: READ-ONLY DORMAT DETAILS FROM SUPABASE
+# Returns the stored Dormat table fields without recalculating or modifying them.
+# ============================================================
+@app.route("/api/admin/dormat-details", methods=["GET"])
+def admin_dormat_details():
+    account, auth_error = _require_supervisor()
+    if auth_error:
+        return auth_error
+    db_error = _require_db()
+    if db_error:
+        return db_error
+
+    try:
+        supervisor_id = session.get("supervisor_id")
+        records = []
+        page_size = 1000
+        start = 0
+        seen_clients = set()
+
+        # Read every Supabase page so the table is not limited to the first 1,000 rows.
+        while True:
+            result = (
+                supabase.table("dormat")
+                .select("*")
+                .order("client_id")
+                .range(start, start + page_size - 1)
+                .execute()
+            )
+            page = result.data or []
+            for row in page:
+                client_id = str(row.get("client_id") or row.get("client_code") or "").strip()
+                if not client_id:
+                    continue
+                client_key = client_id.lower()
+                if client_key in seen_clients or not _supervisor_can_view(supervisor_id, client_id):
+                    continue
+                seen_clients.add(client_key)
+                # Preserve the exact values and column names stored in Supabase.
+                records.append(row)
+
+            if len(page) < page_size:
+                break
+            start += page_size
+
+        response = jsonify({"success": True, "records": records, "count": len(records)})
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({
+            "success": False,
+            "records": [],
+            "message": "Could not load Dormat details from the Supabase dormat table.",
+            "error": str(exc),
+        }), 500
+
+
+# ============================================================
 # ADMIN: COUNTS FROM THE SUPABASE DORMAT TABLE
 # Read-only endpoint; does not change existing client or portfolio logic.
 # ============================================================
