@@ -7453,4 +7453,13 @@ async function deleteClientPortfolioFromQuickBox(){
   else initDormatStrip();
 })();
 </script>
+
+<style id="lms-hide-live-view-status-pill-only">
+/* Hide only the LIVE VIEW: ALL status display; keep its element and all logic intact. */
+#liveViewStatus{display:none!important;}
+/* Use the recovered space for slightly clearer toolbar labels. */
+.live-control.lms-live-view-single-row > .btn{font-size:9.5px!important;}
+.lms-dormat-count-btn,.lms-dormat-field-btn{font-size:9px!important;}
+</style>
+
 </body></html>
