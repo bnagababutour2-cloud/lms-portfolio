@@ -1548,6 +1548,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       <thead>
         <tr>
           <th>client_id</th>
+          <th>DOB</th>
           <th>doj</th>
           <th>ltd</th>
           <th>non_trade_days</th>
@@ -1558,7 +1559,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         </tr>
       </thead>
       <tbody id="dormatTableBody">
-        <tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">No dormat records loaded yet.</td></tr>
+        <tr><td colspan="9" style="text-align:center;padding:16px;color:#60748a">No dormat records loaded yet.</td></tr>
       </tbody>
     </table>
   </div>
@@ -1594,6 +1595,16 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     return found ? item[found] : null;
   };
   const displayValue = value => value === null || value === undefined || value === '' ? '-' : String(value);
+  function formatDormatDob(value){
+    if(value === null || value === undefined) return 'N/A';
+    const raw = String(value).trim();
+    if(!raw || raw === '-' || raw.toLowerCase() === 'null' || raw.toLowerCase() === 'none') return 'N/A';
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if(m) return `${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[1]}`;
+    m = raw.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
+    if(m) return `${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[3]}`;
+    return raw;
+  }
 
   // Status shortcut filter for the existing Dormat Details table.
   // Classification uses the same non-trade-day ranges already shown in the count-button titles.
@@ -1668,7 +1679,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     if (!tbody) return;
     dormatRecords = Array.isArray(list) ? list : [];
     if (!dormatRecords.length) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">No dormat records found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:16px;color:#60748a">No dormat records found.</td></tr>';
       const badge = document.getElementById('dormatTableCount');
       if (badge) badge.textContent = '0 records';
       return;
@@ -1676,9 +1687,10 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     tbody.innerHTML = dormatRecords.map(item => {
       const cid = displayValue(valueOf(item, 'client_id'));
       const fields = ['doj','ltd','non_trade_days','active','equity_trade','mtf_trade','total_trade'];
+      const dob = formatDormatDob(valueOf(item, 'dob_date') ?? valueOf(item, 'dob'));
       const cells = fields.map(key => `<td>${escDormat(displayValue(valueOf(item, key)))}</td>`).join('');
       return `<tr data-dormat-client="${escDormat(cid.toLowerCase())}">
-        <td style="font-weight:800;color:#052d70">${escDormat(cid)}</td>${cells}
+        <td style="font-weight:800;color:#052d70">${escDormat(cid)}</td><td>${escDormat(dob)}</td>${cells}
       </tr>`;
     }).join('');
     window.filterDormatTable();
@@ -1686,7 +1698,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 
   async function loadDormatDetails() {
     const tbody = document.getElementById('dormatTableBody');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">Loading dormat details...</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:16px;color:#60748a">Loading dormat details...</td></tr>';
     try {
       const res = await fetch('/api/admin/dormat-details?_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) throw new Error('Dormat details request failed: ' + res.status);
@@ -1696,7 +1708,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       renderDormatRows(list);
     } catch (error) {
       console.error('[Dormat details]', error);
-      if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#b45309">Unable to load Dormat details from Supabase.</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:16px;color:#b45309">Unable to load Dormat details from Supabase.</td></tr>';
       const badge = document.getElementById('dormatTableCount');
       if (badge) badge.textContent = '0 records';
     }
@@ -1710,35 +1722,47 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 
 <script id="dormat-dob-shortcut-script">
 (function(){
-  window.showClientDobInDormat = function(){
-    const clientInput = document.getElementById('clientSearch');
-    const clientId = String(clientInput?.value || '').trim();
+  function formatDob(raw){
+    if(raw === null || raw === undefined) return 'N/A';
+    const value = String(raw).trim();
+    if(!value || value === '-' || value.toLowerCase() === 'null' || value.toLowerCase() === 'none') return 'N/A';
+    let m = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if(m) return `${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[1]}`;
+    m = value.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
+    if(m) return `${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[3]}`;
+    return value;
+  }
+  window.showClientDobInDormat = async function(){
+    const quickInput = document.getElementById('quickClientIdSearch');
+    const mainInput = document.getElementById('clientSearch');
+    const dormatInput = document.getElementById('dormatTableSearch');
+    const clientId = String(quickInput?.value || mainInput?.value || dormatInput?.value || '').trim();
     const dobOutput = document.getElementById('agingDobValue');
     const dobButton = document.getElementById('agingDobShortcutBtn');
     if(!clientId){
       if(dobOutput) dobOutput.textContent = 'DOB: Enter Client ID';
-      clientInput?.focus();
+      quickInput?.focus();
       return;
     }
-
-    // Read DOB from the existing Admin Client Information table; no new API or data changes.
-    const rows = [...(document.querySelectorAll('#clientsTable tbody tr') || [])];
-    const wanted = clientId.toLowerCase();
-    const match = rows.find(row => String(row.cells?.[1]?.textContent || '').trim().toLowerCase() === wanted);
-    const dob = match ? String(match.cells?.[4]?.textContent || '').trim() : '';
-    const shownDob = dob && dob !== '-' ? dob : 'N/A';
-    if(dobOutput) dobOutput.textContent = 'DOB: ' + shownDob;
-    if(dobButton){
-      dobButton.classList.add('live-active');
-      dobButton.setAttribute('aria-pressed','true');
-    }
-
-    // Filter the existing Dormat Details table to this Client ID and navigate to it.
-    const dormatSearch = document.getElementById('dormatTableSearch');
-    if(dormatSearch) dormatSearch.value = clientId;
+    if(dobOutput) dobOutput.textContent = 'DOB: Loading…';
+    let record = null;
+    try{
+      const response = await fetch('/api/admin/dormat-details?_=' + Date.now(), {credentials:'same-origin', cache:'no-store'});
+      if(response.ok){
+        const data = await response.json();
+        const records = data.records || data.data || [];
+        const wanted = clientId.toLowerCase();
+        record = Array.isArray(records) ? records.find(row => String(row.client_id ?? row.client_code ?? '').trim().toLowerCase() === wanted) : null;
+      }
+    }catch(error){ console.warn('[DOB lookup]', error); }
+    const dob = record ? formatDob(record.dob_date ?? record.dob) : 'N/A';
+    if(dobOutput) dobOutput.textContent = 'DOB: ' + dob;
+    if(dobButton){ dobButton.classList.add('live-active'); dobButton.setAttribute('aria-pressed','true'); }
+    if(quickInput && quickInput.value.trim() && mainInput) mainInput.value = quickInput.value.trim();
+    if(dormatInput){ dormatInput.value = clientId; }
     if(typeof window.filterDormatTable === 'function') window.filterDormatTable();
-    const dormatCard = document.getElementById('dormatDetailsCard');
-    if(dormatCard) dormatCard.scrollIntoView({behavior:'smooth', block:'start'});
+    const card = document.getElementById('dormatDetailsCard');
+    if(card) card.scrollIntoView({behavior:'smooth', block:'start'});
   };
 })();
 </script>
@@ -7441,13 +7465,13 @@ async function deleteClientPortfolioFromQuickBox(){
     }
     // Also check rendered dormatTable rows as immediate fallback
     const tr = document.querySelector(`#dormatTableBody tr[data-dormat-client="${CSS.escape(query)}"]`);
-    if(tr && tr.cells && tr.cells.length >= 8){
+    if(tr && tr.cells && tr.cells.length >= 9){
       setDormatStripValues({
-        doj: tr.cells[1]?.textContent,
-        ltd: tr.cells[2]?.textContent,
-        non_trade_days: tr.cells[3]?.textContent,
-        equity_trade: tr.cells[5]?.textContent,
-        mtf_trade: tr.cells[6]?.textContent
+        doj: tr.cells[2]?.textContent,
+        ltd: tr.cells[3]?.textContent,
+        non_trade_days: tr.cells[4]?.textContent,
+        equity_trade: tr.cells[6]?.textContent,
+        mtf_trade: tr.cells[7]?.textContent
       });
       return;
     }
@@ -7542,3 +7566,11 @@ async function deleteClientPortfolioFromQuickBox(){
 </style>
 
 </body></html>
+
+<style id="lms-dob-one-line-adjustment">
+@media(min-width:901px){
+  .live-control.lms-live-view-single-row{flex-wrap:nowrap!important;white-space:nowrap!important;overflow-x:auto!important;max-width:100%;}
+  #agingDobValue{white-space:nowrap!important;flex:0 0 auto!important;padding:4px 7px!important;font-size:9px!important;}
+  .lms-aging-shortcut-btn{flex:0 0 auto!important;}
+}
+</style>
