@@ -1554,7 +1554,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       <input id="dormatTableSearch" placeholder="Search Client ID..." oninput="filterDormatTable()"
              style="padding:7px 10px;border:1px solid #cbd9e8;border-radius:7px;font-size:12px;width:190px">
       <button type="button" class="btn light" style="padding:7px 10px;font-size:11px"
-              onclick="document.getElementById('dormatTableSearch').value='';filterDormatTable()">CLEAR</button>
+              onclick="clearDormatTableFilters()">CLEAR</button>
       <span class="pill" id="dormatTableCount">0 records</span>
     </div>
   </div>
@@ -1596,6 +1596,33 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
   };
   const displayValue = value => value === null || value === undefined || value === '' ? '-' : String(value);
 
+  // Status shortcut filter for the existing Dormat Details table.
+  // Classification uses the same non-trade-day ranges already shown in the count-button titles.
+  let dormatStatusFilter = '';
+  const dormatStatusButtons = {
+    active: 'dormatActiveCountBtn',
+    inactive: 'dormatInactiveCountBtn',
+    ad: 'dormatAdCountBtn',
+    dormant: 'dormatDormantCountBtn'
+  };
+  function dormatStatusMatches(record, status) {
+    const raw = valueOf(record, 'non_trade_days');
+    const days = Number(String(raw ?? '').replace(/,/g, '').trim());
+    if (!Number.isFinite(days)) return false;
+    if (status === 'active') return days >= 0 && days <= 60;
+    if (status === 'inactive') return days >= 61 && days <= 700;
+    if (status === 'ad') return days >= 701 && days <= 730;
+    if (status === 'dormant') return days > 730;
+    return true;
+  }
+  function updateDormatStatusButtonState() {
+    Object.entries(dormatStatusButtons).forEach(([key, id]) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.classList.toggle('live-active', dormatStatusFilter === key);
+      btn.setAttribute('aria-pressed', dormatStatusFilter === key ? 'true' : 'false');
+    });
+  }
   window.filterDormatTable = function() {
     const q = String(document.getElementById('dormatTableSearch')?.value || '').trim().toLowerCase();
     const tbody = document.getElementById('dormatTableBody');
@@ -1604,13 +1631,38 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     let shown = 0;
     rows.forEach(r => {
       const cid = String(r.dataset.dormatClient || '').toLowerCase();
-      const ok = !q || cid.includes(q);
+      const record = dormatRecords.find(item => String(valueOf(item, 'client_id') ?? '').trim().toLowerCase() === cid);
+      const matchesSearch = !q || cid.includes(q);
+      const matchesStatus = !dormatStatusFilter || (record && dormatStatusMatches(record, dormatStatusFilter));
+      const ok = matchesSearch && matchesStatus;
       r.style.display = ok ? '' : 'none';
       if (ok) shown++;
     });
     const badge = document.getElementById('dormatTableCount');
     if (badge) badge.textContent = shown + ' records';
+    updateDormatStatusButtonState();
   };
+  window.clearDormatTableFilters = function() {
+    const search = document.getElementById('dormatTableSearch');
+    if (search) search.value = '';
+    dormatStatusFilter = '';
+    window.filterDormatTable();
+  };
+  function bindDormatStatusShortcuts() {
+    Object.entries(dormatStatusButtons).forEach(([key, id]) => {
+      const btn = document.getElementById(id);
+      if (!btn || btn.dataset.dormatFilterBound) return;
+      btn.dataset.dormatFilterBound = '1';
+      btn.addEventListener('click', () => {
+        dormatStatusFilter = key;
+        const search = document.getElementById('dormatTableSearch');
+        if (search) search.value = '';
+        window.filterDormatTable();
+        const card = document.getElementById('dormatDetailsCard');
+        if (card) card.scrollIntoView({behavior: 'smooth', block: 'start'});
+      });
+    });
+  }
 
   function renderDormatRows(list) {
     const tbody = document.getElementById('dormatTableBody');
@@ -1651,6 +1703,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     }
   }
 
+  bindDormatStatusShortcuts();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadDormatDetails);
   else loadDormatDetails();
 })();
