@@ -1528,22 +1528,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
   </div>
 </div>
 
-<div class="screener-dormat-row" style="display:grid;grid-template-columns:minmax(0,30fr) minmax(0,70fr);gap:14px;align-items:stretch;margin-bottom:16px">
-<div class="card" id="inlineScreenerCard" style="padding:0;overflow:hidden;margin-bottom:0;min-width:0">
-  <div style="background:#052d70;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-    <div style="min-width:0;display:flex;align-items:center;gap:10px">
-      <strong style="font-size:14px;letter-spacing:.4px">STOCK SCREENER &amp; FUNDAMENTALS</strong>
-      <span id="inlineScrActiveSym" class="pill" style="background:rgba(255,255,255,.16);color:#ffd21c;border:0;padding:3px 9px;font-size:11px">SUZLON</span>
-    </div>
-    <div style="display:flex;gap:6px;flex-shrink:0;align-items:center">
-      <a id="inlineScrExtLink" href="https://www.screener.in/company/SUZLON/consolidated/" target="_blank" rel="noopener noreferrer"
-         style="background:#fff;color:#052d70;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none">Open Screener.in ↗</a>
-    </div>
-  </div>
-  <div style="width:100%;height:780px;background:#f4f6f9">
-    <iframe id="inlineScreenerFrame" title="Stock Screener & Fundamentals" src="/screener-window?symbol=SUZLON" style="width:100%;height:100%;border:0;display:block"></iframe>
-  </div>
-</div>
+<div class="screener-dormat-row" style="display:flex;flex-direction:column;gap:14px;margin-bottom:16px">
 <div class="card" id="dormatDetailsCard" style="margin-bottom:0;display:flex;flex-direction:column;min-width:0">
   <div class="logbook-title-row" style="margin-bottom:10px">
     <div>
@@ -1578,8 +1563,22 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     </table>
   </div>
 </div>
+<div class="card" id="inlineScreenerCard" style="padding:0;overflow:hidden;margin-bottom:0;min-width:0">
+  <div style="background:#052d70;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+    <div style="min-width:0;display:flex;align-items:center;gap:10px">
+      <strong style="font-size:14px;letter-spacing:.4px">STOCK SCREENER &amp; FUNDAMENTALS</strong>
+      <span id="inlineScrActiveSym" class="pill" style="background:rgba(255,255,255,.16);color:#ffd21c;border:0;padding:3px 9px;font-size:11px">SUZLON</span>
+    </div>
+    <div style="display:flex;gap:6px;flex-shrink:0;align-items:center">
+      <a id="inlineScrExtLink" href="https://www.screener.in/company/SUZLON/consolidated/" target="_blank" rel="noopener noreferrer"
+         style="background:#fff;color:#052d70;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none">Open Screener.in ↗</a>
+    </div>
+  </div>
+  <div style="width:100%;height:780px;background:#f4f6f9">
+    <iframe id="inlineScreenerFrame" title="Stock Screener & Fundamentals" src="/screener-window?symbol=SUZLON" style="width:100%;height:100%;border:0;display:block"></iframe>
+  </div>
 </div>
-<style id="screener-dormat-side-by-side-style">
+</div><style id="screener-dormat-side-by-side-style">
 @media(max-width:1100px){
   .screener-dormat-row{grid-template-columns:1fr!important}
 }
