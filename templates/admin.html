@@ -1325,7 +1325,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
   <span class="client-management-delete-box">
     {% if can_manage %}<button type="button" class="btn red" onclick="deleteClientPortfolioFromQuickBox()">DELETE THIS CLIENT</button>{% else %}<button type="button" class="btn red" disabled title="You do not have permission to delete client portfolios">DELETE THIS CLIENT</button>{% endif %}
   </span>
-</span><span class="live-control lms-live-view-single-row"><span class="live-label">LIVE VIEW:</span><button class="btn light" id="liveAllBtn" onclick="setLiveViewVisible()">ALL</button><button class="btn light" id="liveHideBtn" onclick="hideSelectedFromLive()">HIDE SELECTED</button><button class="btn light" id="liveUnhideBtn" onclick="unhideSelectedFromLive()">HIDE REMOVE</button><button class="btn light" id="liveHiddenCountBtn" type="button" disabled>HIDE COUNT: 0</button><button class="btn light" id="liveFocusBtn" onclick="focusSelectedLive()">FOCUS SELECTED</button><button class="btn light" id="liveUnhideViewBtn" onclick="setLiveViewAll()">SHOW HIDDEN</button><button class="btn light" id="liveShowAllBtn" onclick="clearLiveView()">SHOW ALL</button><span class="lms-dormat-stacked-grid" aria-label="Client dormat status and client details"><span class="lms-dormat-col"><button type="button" class="btn light lms-dormat-count-btn" id="dormatActiveCountBtn" title="Active: 0–60 non-trade days">ACTIVE (<span id="dormatActiveCount">—</span>)</button><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldDojBtn" onclick="focusClientDormatRow()" title="Client Date of Joining (YYYY-MM-DD)">doj: <span id="dormatFieldDoj">—</span></button></span><span class="lms-dormat-col"><button type="button" class="btn light lms-dormat-count-btn" id="dormatInactiveCountBtn" title="Inactive: 61–700 non-trade days">INACTIVE (<span id="dormatInactiveCount">—</span>)</button><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldLtdBtn" onclick="focusClientDormatRow()" title="Client Last Trade Date (YYYY-MM-DD)">ltd: <span id="dormatFieldLtd">—</span></button></span><span class="lms-dormat-col"><button type="button" class="btn light lms-dormat-count-btn" id="dormatAdCountBtn" title="AD: 701–730 non-trade days">AD (<span id="dormatAdCount">—</span>)</button><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldNonTradeBtn" onclick="focusClientDormatRow()" title="Client Non-Trade Days">non_trade_days: <span id="dormatFieldNonTrade">—</span></button></span><span class="lms-dormat-col"><button type="button" class="btn light lms-dormat-count-btn" id="dormatDormantCountBtn" title="Dormant: above 730 non-trade days">DORMAT (<span id="dormatDormantCount">—</span>)</button><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldEquityBtn" onclick="focusClientDormatRow()" title="Client Equity Trade">equity_trade: <span id="dormatFieldEquity">—</span></button></span><span class="lms-dormat-col lms-dormat-col-mtf"><span class="lms-dormat-spacer" aria-hidden="true"></span><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldMtfBtn" onclick="focusClientDormatRow()" title="Client MTF Trade">mtf_trade: <span id="dormatFieldMtf">—</span></button></span></span></span><button type="button" class="btn light lms-aging-shortcut-btn" id="agingT5ShortcutBtn" onclick="toggleAgingShortcutFilter('t5')" title="Show clients with T-5 BR SQR OFF greater than zero">T-5</button><button type="button" class="btn light lms-aging-shortcut-btn" id="agingT75ShortcutBtn" onclick="toggleAgingShortcutFilter('t75')" title="Show clients with T-75 greater than zero in 90 Days Aging Details">T-75</button><button type="button" class="btn light lms-aging-shortcut-btn" id="agingDobShortcutBtn" onclick="showClientDobInDormat()" title="Show the entered client DOB and open that client in Dormat Details">DOB</button><span id="agingDobValue" class="pill" aria-live="polite" style="display:inline-block;min-width:74px;text-align:center">DOB: —</span><span class="pill" id="liveViewStatus">LIVE VIEW: ALL</span><span class="portfolio-quick-filters" aria-label="Portfolio quick filters"><button type="button" class="btn light" id="allClientsPortfolioBtn" onclick="clearSearch()">ALL</button><button type="button" class="btn gold" id="primeClientsBtn" onclick="togglePrimeClients(this)">PRIME</button><span class="prime-quick-filters" aria-label="Portfolio status and star filters"><button class="btn light" id="adminStatusActiveBtn" onclick="handleAdminStatusAction('active', this)">ACTIVE</button><button class="btn light" id="adminStatusInactiveBtn" onclick="handleAdminStatusAction('inactive', this)">INACTIVE</button><button class="btn light" id="adminStatusDormantBtn" onclick="handleAdminStatusAction('dormant', this)">DORMAT</button><button class="btn light" id="adminStar10Btn" onclick="toggleAdminStarFilter('10', this)">10</button><button class="btn light" id="adminStar12Btn" onclick="toggleAdminStarFilter('12', this)">12</button><button class="btn light" id="adminStarRJBtn" onclick="toggleAdminStarFilter('RJ', this)">RJ</button><button class="btn light" id="adminStarPLSBtn" onclick="toggleAdminStarFilter('PLS', this)">PLS</button><button class="btn light" id="adminStarVZBtn" onclick="toggleAdminStarFilter('VZ', this)">VZ</button><button class="btn light" id="adminStar13Btn" onclick="toggleAdminStarFilter('13', this)">13</button><button class="btn light" id="adminStar01Btn" onclick="toggleAdminStarFilter('01', this)">01</button><button class="btn light" id="adminStar03Btn" onclick="toggleAdminStarFilter('03', this)">03</button><button class="btn light" id="adminStar04Btn" onclick="toggleAdminStarFilter('04', this)">04</button><button class="btn light" id="adminStar23Btn" onclick="toggleAdminStarFilter('23', this)">23</button><button class="btn light" id="adminHiddenOnlyBtn" type="button" onclick="toggleAdminHiddenOnlyFilter(this)" title="Exclude hidden rows from the selected client group">H</button><button class="btn light" id="adminShowHiddenOnlyBtn" type="button" onclick="toggleAdminShowHiddenOnlyFilter(this)" title="Show only hidden rows within the selected client group">HS</button><span class="client-search-actions portfolio-selection-actions"><button class="btn light" onclick="selectAllRows()">SELECT ALL ROWS</button>
+</span><span class="live-control lms-live-view-single-row"><span class="live-label">LIVE VIEW:</span><button class="btn light" id="liveAllBtn" onclick="setLiveViewVisible()">ALL</button><button class="btn light" id="liveHideBtn" onclick="hideSelectedFromLive()">HIDE SELECTED</button><button class="btn light" id="liveUnhideBtn" onclick="unhideSelectedFromLive()">HIDE REMOVE</button><button class="btn light" id="liveHiddenCountBtn" type="button" disabled>HIDE COUNT: 0</button><button class="btn light" id="liveFocusBtn" onclick="focusSelectedLive()">FOCUS SELECTED</button><button class="btn light" id="liveUnhideViewBtn" onclick="setLiveViewAll()">SHOW HIDDEN</button><button class="btn light" id="liveShowAllBtn" onclick="clearLiveView()">SHOW ALL</button><span class="lms-dormat-stacked-grid" aria-label="Client dormat status and client details"><span class="lms-dormat-col"><button type="button" class="btn light lms-dormat-count-btn" id="dormatActiveCountBtn" title="Active: 0–60 non-trade days">ACTIVE (<span id="dormatActiveCount">—</span>)</button><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldDojBtn" onclick="focusClientDormatRow()" title="Client Date of Joining (YYYY-MM-DD)">doj: <span id="dormatFieldDoj">—</span></button></span><span class="lms-dormat-col"><button type="button" class="btn light lms-dormat-count-btn" id="dormatInactiveCountBtn" title="Inactive: 61–700 non-trade days">INACTIVE (<span id="dormatInactiveCount">—</span>)</button><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldLtdBtn" onclick="focusClientDormatRow()" title="Client Last Trade Date (YYYY-MM-DD)">ltd: <span id="dormatFieldLtd">—</span></button></span><span class="lms-dormat-col"><button type="button" class="btn light lms-dormat-count-btn" id="dormatAdCountBtn" title="AD: 701–730 non-trade days">AD (<span id="dormatAdCount">—</span>)</button><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldNonTradeBtn" onclick="focusClientDormatRow()" title="Client Non-Trade Days">non_trade_days: <span id="dormatFieldNonTrade">—</span></button></span><span class="lms-dormat-col"><button type="button" class="btn light lms-dormat-count-btn" id="dormatDormantCountBtn" title="Dormant: above 730 non-trade days">DORMAT (<span id="dormatDormantCount">—</span>)</button><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldEquityBtn" onclick="focusClientDormatRow()" title="Client Equity Trade">equity_trade: <span id="dormatFieldEquity">—</span></button></span><span class="lms-dormat-col lms-dormat-col-mtf"><span class="lms-dormat-spacer" aria-hidden="true"></span><button type="button" class="btn light lms-dormat-field-btn" id="dormatFieldMtfBtn" onclick="focusClientDormatRow()" title="Client MTF Trade">mtf_trade: <span id="dormatFieldMtf">—</span></button></span></span></span><button type="button" class="btn light lms-aging-shortcut-btn" id="agingT5ShortcutBtn" onclick="toggleAgingShortcutFilter('t5')" title="Show clients with T-5 BR SQR OFF greater than zero">T-5</button><button type="button" class="btn light lms-aging-shortcut-btn" id="agingT75ShortcutBtn" onclick="toggleAgingShortcutFilter('t75')" title="Show clients with T-75 greater than zero in 90 Days Aging Details">T-75</button><span class="pill" id="liveViewStatus">LIVE VIEW: ALL</span><span class="portfolio-quick-filters" aria-label="Portfolio quick filters"><button type="button" class="btn light" id="allClientsPortfolioBtn" onclick="clearSearch()">ALL</button><button type="button" class="btn gold" id="primeClientsBtn" onclick="togglePrimeClients(this)">PRIME</button><span class="prime-quick-filters" aria-label="Portfolio status and star filters"><button class="btn light" id="adminStatusActiveBtn" onclick="handleAdminStatusAction('active', this)">ACTIVE</button><button class="btn light" id="adminStatusInactiveBtn" onclick="handleAdminStatusAction('inactive', this)">INACTIVE</button><button class="btn light" id="adminStatusDormantBtn" onclick="handleAdminStatusAction('dormant', this)">DORMAT</button><button class="btn light" id="adminStar10Btn" onclick="toggleAdminStarFilter('10', this)">10</button><button class="btn light" id="adminStar12Btn" onclick="toggleAdminStarFilter('12', this)">12</button><button class="btn light" id="adminStarRJBtn" onclick="toggleAdminStarFilter('RJ', this)">RJ</button><button class="btn light" id="adminStarPLSBtn" onclick="toggleAdminStarFilter('PLS', this)">PLS</button><button class="btn light" id="adminStarVZBtn" onclick="toggleAdminStarFilter('VZ', this)">VZ</button><button class="btn light" id="adminStar13Btn" onclick="toggleAdminStarFilter('13', this)">13</button><button class="btn light" id="adminStar01Btn" onclick="toggleAdminStarFilter('01', this)">01</button><button class="btn light" id="adminStar03Btn" onclick="toggleAdminStarFilter('03', this)">03</button><button class="btn light" id="adminStar04Btn" onclick="toggleAdminStarFilter('04', this)">04</button><button class="btn light" id="adminStar23Btn" onclick="toggleAdminStarFilter('23', this)">23</button><button class="btn light" id="adminHiddenOnlyBtn" type="button" onclick="toggleAdminHiddenOnlyFilter(this)" title="Exclude hidden rows from the selected client group">H</button><button class="btn light" id="adminShowHiddenOnlyBtn" type="button" onclick="toggleAdminShowHiddenOnlyFilter(this)" title="Show only hidden rows within the selected client group">HS</button><span class="client-search-actions portfolio-selection-actions"><button class="btn light" onclick="selectAllRows()">SELECT ALL ROWS</button>
 <button class="btn light" onclick="clearRowSelection()">CLEAR</button>
 <button class="btn green" onclick="downloadSelectedRows()">DOWNLOAD SELECTED</button>
 {% if can_manage %}<button class="btn red" onclick="deleteSelectedRows()">DELETE SELECTED</button>{% endif %}
@@ -1548,7 +1548,6 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       <thead>
         <tr>
           <th>client_id</th>
-          <th>DOB</th>
           <th>doj</th>
           <th>ltd</th>
           <th>non_trade_days</th>
@@ -1559,7 +1558,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         </tr>
       </thead>
       <tbody id="dormatTableBody">
-        <tr><td colspan="9" style="text-align:center;padding:16px;color:#60748a">No dormat records loaded yet.</td></tr>
+        <tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">No dormat records loaded yet.</td></tr>
       </tbody>
     </table>
   </div>
@@ -1595,16 +1594,6 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     return found ? item[found] : null;
   };
   const displayValue = value => value === null || value === undefined || value === '' ? '-' : String(value);
-  function formatDormatDob(value){
-    if(value === null || value === undefined) return 'N/A';
-    const raw = String(value).trim();
-    if(!raw || raw === '-' || raw.toLowerCase() === 'null' || raw.toLowerCase() === 'none') return 'N/A';
-    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if(m) return `${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[1]}`;
-    m = raw.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
-    if(m) return `${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[3]}`;
-    return raw;
-  }
 
   // Status shortcut filter for the existing Dormat Details table.
   // Classification uses the same non-trade-day ranges already shown in the count-button titles.
@@ -1679,7 +1668,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     if (!tbody) return;
     dormatRecords = Array.isArray(list) ? list : [];
     if (!dormatRecords.length) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:16px;color:#60748a">No dormat records found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">No dormat records found.</td></tr>';
       const badge = document.getElementById('dormatTableCount');
       if (badge) badge.textContent = '0 records';
       return;
@@ -1687,10 +1676,9 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     tbody.innerHTML = dormatRecords.map(item => {
       const cid = displayValue(valueOf(item, 'client_id'));
       const fields = ['doj','ltd','non_trade_days','active','equity_trade','mtf_trade','total_trade'];
-      const dob = formatDormatDob(valueOf(item, 'dob_date') ?? valueOf(item, 'dob'));
       const cells = fields.map(key => `<td>${escDormat(displayValue(valueOf(item, key)))}</td>`).join('');
       return `<tr data-dormat-client="${escDormat(cid.toLowerCase())}">
-        <td style="font-weight:800;color:#052d70">${escDormat(cid)}</td><td>${escDormat(dob)}</td>${cells}
+        <td style="font-weight:800;color:#052d70">${escDormat(cid)}</td>${cells}
       </tr>`;
     }).join('');
     window.filterDormatTable();
@@ -1698,7 +1686,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 
   async function loadDormatDetails() {
     const tbody = document.getElementById('dormatTableBody');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:16px;color:#60748a">Loading dormat details...</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#60748a">Loading dormat details...</td></tr>';
     try {
       const res = await fetch('/api/admin/dormat-details?_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) throw new Error('Dormat details request failed: ' + res.status);
@@ -1708,7 +1696,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       renderDormatRows(list);
     } catch (error) {
       console.error('[Dormat details]', error);
-      if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:16px;color:#b45309">Unable to load Dormat details from Supabase.</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;color:#b45309">Unable to load Dormat details from Supabase.</td></tr>';
       const badge = document.getElementById('dormatTableCount');
       if (badge) badge.textContent = '0 records';
     }
@@ -1717,54 +1705,6 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
   bindDormatStatusShortcuts();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadDormatDetails);
   else loadDormatDetails();
-})();
-</script>
-
-<script id="dormat-dob-shortcut-script">
-(function(){
-  function formatDob(raw){
-    if(raw === null || raw === undefined) return 'N/A';
-    const value = String(raw).trim();
-    if(!value || value === '-' || value.toLowerCase() === 'null' || value.toLowerCase() === 'none') return 'N/A';
-    let m = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if(m) return `${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[1]}`;
-    m = value.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
-    if(m) return `${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[3]}`;
-    return value;
-  }
-  window.showClientDobInDormat = async function(){
-    const quickInput = document.getElementById('quickClientIdSearch');
-    const mainInput = document.getElementById('clientSearch');
-    const dormatInput = document.getElementById('dormatTableSearch');
-    const clientId = String(quickInput?.value || mainInput?.value || dormatInput?.value || '').trim();
-    const dobOutput = document.getElementById('agingDobValue');
-    const dobButton = document.getElementById('agingDobShortcutBtn');
-    if(!clientId){
-      if(dobOutput) dobOutput.textContent = 'DOB: Enter Client ID';
-      quickInput?.focus();
-      return;
-    }
-    if(dobOutput) dobOutput.textContent = 'DOB: Loading…';
-    let record = null;
-    try{
-      const response = await fetch('/api/admin/dormat-details?_=' + Date.now(), {credentials:'same-origin', cache:'no-store'});
-      if(response.ok){
-        const data = await response.json();
-        const records = data.records || data.data || [];
-        const wanted = clientId.toLowerCase();
-        record = Array.isArray(records) ? records.find(row => String(row.client_id ?? row.client_code ?? '').trim().toLowerCase() === wanted) : null;
-      }
-    }catch(error){ console.warn('[DOB lookup]', error); }
-    const rawDob = record ? (record.dob_date ?? record.dob ?? record.date_of_birth ?? record.birth_date ?? record.client_dob) : null;
-    const dob = rawDob ? formatDob(rawDob) : 'N/A';
-    if(dobOutput) dobOutput.textContent = 'DOB: ' + dob;
-    if(dobButton){ dobButton.classList.add('live-active'); dobButton.setAttribute('aria-pressed','true'); }
-    if(quickInput && quickInput.value.trim() && mainInput) mainInput.value = quickInput.value.trim();
-    if(dormatInput){ dormatInput.value = clientId; }
-    if(typeof window.filterDormatTable === 'function') window.filterDormatTable();
-    const card = document.getElementById('dormatDetailsCard');
-    if(card) card.scrollIntoView({behavior:'smooth', block:'start'});
-  };
 })();
 </script>
 
@@ -7413,21 +7353,6 @@ async function deleteClientPortfolioFromQuickBox(){
     return s;
   }
 
-  function formatDobValue(raw){
-    if(raw === null || raw === undefined) return '—';
-    const s = String(raw).trim();
-    if(!s || s === '-' || ['null','none','n/a'].includes(s.toLowerCase())) return '—';
-    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if(m) return `${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[1]}`;
-    m = s.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
-    if(m) return `${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[3]}`;
-    return s;
-  }
-
-  function readDobField(row){
-    return readField(row, 'dob_date') ?? readField(row, 'dob') ?? readField(row, 'date_of_birth') ?? readField(row, 'birth_date') ?? readField(row, 'client_dob');
-  }
-
   function readField(row, targetKey){
     if(!row || typeof row !== 'object') return null;
     if(Object.prototype.hasOwnProperty.call(row, targetKey)) return row[targetKey];
@@ -7442,7 +7367,6 @@ async function deleteClientPortfolioFromQuickBox(){
     const ntdEl = document.getElementById('dormatFieldNonTrade');
     const eqEl  = document.getElementById('dormatFieldEquity');
     const mtfEl = document.getElementById('dormatFieldMtf');
-    const dobEl = document.getElementById('agingDobValue');
     if(!dojEl || !ltdEl || !ntdEl || !eqEl || !mtfEl) return;
 
     if(!record){
@@ -7451,7 +7375,6 @@ async function deleteClientPortfolioFromQuickBox(){
       ntdEl.textContent = '—';
       eqEl.textContent  = '—';
       mtfEl.textContent = '—';
-      if(dobEl) dobEl.textContent = 'DOB: —';
       return;
     }
     dojEl.textContent = formatDateOnly(readField(record, 'doj'));
@@ -7459,7 +7382,6 @@ async function deleteClientPortfolioFromQuickBox(){
     ntdEl.textContent = formatSimpleVal(readField(record, 'non_trade_days'));
     eqEl.textContent  = formatSimpleVal(readField(record, 'equity_trade'));
     mtfEl.textContent = formatSimpleVal(readField(record, 'mtf_trade'));
-    if(dobEl) dobEl.textContent = 'DOB: ' + formatDobValue(readDobField(record));
   }
 
   function getActiveSearchClientId(){
@@ -7484,13 +7406,13 @@ async function deleteClientPortfolioFromQuickBox(){
     }
     // Also check rendered dormatTable rows as immediate fallback
     const tr = document.querySelector(`#dormatTableBody tr[data-dormat-client="${CSS.escape(query)}"]`);
-    if(tr && tr.cells && tr.cells.length >= 9){
+    if(tr && tr.cells && tr.cells.length >= 8){
       setDormatStripValues({
-        doj: tr.cells[2]?.textContent,
-        ltd: tr.cells[3]?.textContent,
-        non_trade_days: tr.cells[4]?.textContent,
-        equity_trade: tr.cells[6]?.textContent,
-        mtf_trade: tr.cells[7]?.textContent
+        doj: tr.cells[1]?.textContent,
+        ltd: tr.cells[2]?.textContent,
+        non_trade_days: tr.cells[3]?.textContent,
+        equity_trade: tr.cells[5]?.textContent,
+        mtf_trade: tr.cells[6]?.textContent
       });
       return;
     }
@@ -7517,7 +7439,7 @@ async function deleteClientPortfolioFromQuickBox(){
       if(!Array.isArray(list)) return;
       dormatByClient.clear();
       list.forEach(item => {
-        const cid = String(readField(item, 'client_id') || readField(item, 'client_code') || '').trim().toLowerCase();
+        const cid = String(readField(item, 'client_id') || '').trim().toLowerCase();
         if(cid) dormatByClient.set(cid, item);
       });
       window.updateDormatStripForClient();
@@ -7585,11 +7507,3 @@ async function deleteClientPortfolioFromQuickBox(){
 </style>
 
 </body></html>
-
-<style id="lms-dob-one-line-adjustment">
-@media(min-width:901px){
-  .live-control.lms-live-view-single-row{flex-wrap:nowrap!important;white-space:nowrap!important;overflow-x:auto!important;max-width:100%;}
-  #agingDobValue{white-space:nowrap!important;flex:0 0 auto!important;padding:4px 7px!important;font-size:9px!important;}
-  .lms-aging-shortcut-btn{flex:0 0 auto!important;}
-}
-</style>
