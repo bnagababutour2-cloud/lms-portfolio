@@ -1755,7 +1755,8 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         record = Array.isArray(records) ? records.find(row => String(row.client_id ?? row.client_code ?? '').trim().toLowerCase() === wanted) : null;
       }
     }catch(error){ console.warn('[DOB lookup]', error); }
-    const dob = record ? formatDob(record.dob_date ?? record.dob) : 'N/A';
+    const rawDob = record ? (record.dob_date ?? record.dob ?? record.date_of_birth ?? record.birth_date ?? record.client_dob) : null;
+    const dob = rawDob ? formatDob(rawDob) : 'N/A';
     if(dobOutput) dobOutput.textContent = 'DOB: ' + dob;
     if(dobButton){ dobButton.classList.add('live-active'); dobButton.setAttribute('aria-pressed','true'); }
     if(quickInput && quickInput.value.trim() && mainInput) mainInput.value = quickInput.value.trim();
@@ -7412,6 +7413,21 @@ async function deleteClientPortfolioFromQuickBox(){
     return s;
   }
 
+  function formatDobValue(raw){
+    if(raw === null || raw === undefined) return '—';
+    const s = String(raw).trim();
+    if(!s || s === '-' || ['null','none','n/a'].includes(s.toLowerCase())) return '—';
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if(m) return `${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[1]}`;
+    m = s.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
+    if(m) return `${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[3]}`;
+    return s;
+  }
+
+  function readDobField(row){
+    return readField(row, 'dob_date') ?? readField(row, 'dob') ?? readField(row, 'date_of_birth') ?? readField(row, 'birth_date') ?? readField(row, 'client_dob');
+  }
+
   function readField(row, targetKey){
     if(!row || typeof row !== 'object') return null;
     if(Object.prototype.hasOwnProperty.call(row, targetKey)) return row[targetKey];
@@ -7426,6 +7442,7 @@ async function deleteClientPortfolioFromQuickBox(){
     const ntdEl = document.getElementById('dormatFieldNonTrade');
     const eqEl  = document.getElementById('dormatFieldEquity');
     const mtfEl = document.getElementById('dormatFieldMtf');
+    const dobEl = document.getElementById('agingDobValue');
     if(!dojEl || !ltdEl || !ntdEl || !eqEl || !mtfEl) return;
 
     if(!record){
@@ -7434,6 +7451,7 @@ async function deleteClientPortfolioFromQuickBox(){
       ntdEl.textContent = '—';
       eqEl.textContent  = '—';
       mtfEl.textContent = '—';
+      if(dobEl) dobEl.textContent = 'DOB: —';
       return;
     }
     dojEl.textContent = formatDateOnly(readField(record, 'doj'));
@@ -7441,6 +7459,7 @@ async function deleteClientPortfolioFromQuickBox(){
     ntdEl.textContent = formatSimpleVal(readField(record, 'non_trade_days'));
     eqEl.textContent  = formatSimpleVal(readField(record, 'equity_trade'));
     mtfEl.textContent = formatSimpleVal(readField(record, 'mtf_trade'));
+    if(dobEl) dobEl.textContent = 'DOB: ' + formatDobValue(readDobField(record));
   }
 
   function getActiveSearchClientId(){
@@ -7498,7 +7517,7 @@ async function deleteClientPortfolioFromQuickBox(){
       if(!Array.isArray(list)) return;
       dormatByClient.clear();
       list.forEach(item => {
-        const cid = String(readField(item, 'client_id') || '').trim().toLowerCase();
+        const cid = String(readField(item, 'client_id') || readField(item, 'client_code') || '').trim().toLowerCase();
         if(cid) dormatByClient.set(cid, item);
       });
       window.updateDormatStripForClient();
