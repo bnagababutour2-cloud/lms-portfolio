@@ -3370,6 +3370,91 @@ def _nse_number(row, *keys):
     return None
 
 
+def _fetch_yahoo_market_movers(group, limit=5):
+    """Fallback for Market Pulse when NSE blocks its public market-movers API.
+
+    Yahoo's India-region predefined screeners provide live Indian-market
+    gainers, losers and most-active securities. Only NSE (.NS) symbols are
+    returned so the sidebar continues to be explicitly NSE-focused.
+    """
+    screener_ids = {
+        "gainers": "day_gainers",
+        "losers": "day_losers",
+        "active": "most_actives",
+    }
+    screener_id = screener_ids.get(group)
+    if not screener_id:
+        return []
+
+    url = "https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+    }
+    try:
+        response = _get_ltp_session().get(
+            url,
+            params={
+                "formatted": "false",
+                "lang": "en-IN",
+                "region": "IN",
+                "scrIds": screener_id,
+                "count": max(5, int(limit) * 3),
+                "start": 0,
+            },
+            headers=headers,
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        results = ((payload.get("finance") or {}).get("result") or [])
+        quotes = (results[0].get("quotes") or []) if results else []
+        normalized = []
+        for row in quotes:
+            if not isinstance(row, dict):
+                continue
+            raw_symbol = str(row.get("symbol") or "").strip().upper()
+            if not raw_symbol.endswith(".NS"):
+                continue
+            symbol = raw_symbol[:-3]
+            price = row.get("regularMarketPrice")
+            pct = row.get("regularMarketChangePercent")
+            volume = row.get("regularMarketVolume") or 0
+            try:
+                price = float(price)
+                pct = float(pct)
+                volume = float(volume)
+            except (TypeError, ValueError):
+                continue
+            if price <= 0 or (group == "gainers" and pct <= 0) or (group == "losers" and pct >= 0):
+                continue
+            if volume >= 10000000:
+                volume_text = f"{volume / 10000000:.2f} Cr"
+            elif volume >= 100000:
+                volume_text = f"{volume / 100000:.2f} L"
+            else:
+                volume_text = f"{int(volume):,}"
+            normalized.append({
+                "symbol": symbol,
+                "name": str(row.get("shortName") or row.get("longName") or symbol),
+                "price": price,
+                "pct": pct,
+                "vol": volume_text,
+                "volume_raw": volume,
+            })
+
+        if group == "gainers":
+            normalized.sort(key=lambda item: item["pct"], reverse=True)
+        elif group == "losers":
+            normalized.sort(key=lambda item: item["pct"])
+        else:
+            normalized.sort(key=lambda item: item["volume_raw"], reverse=True)
+        return normalized[:limit]
+    except Exception as exc:
+        print(f"[MARKET PULSE] Yahoo {group} fallback failed: {exc}")
+        return []
+
+
 def _fetch_nse_market_movers(group, limit=5):
     """Fetch today's actual NSE gainers, losers and most-active-by-volume rows."""
     now = time.time()
@@ -3447,12 +3532,22 @@ def _fetch_nse_market_movers(group, limit=5):
             last_error = exc
             print(f"[MARKET PULSE] NSE {group} attempt {attempt + 1} failed: {exc}")
 
-    # Retain only a recent, genuine NSE response during short source outages.
+    # NSE may reject requests from cloud-hosted servers even after cookie
+    # refresh. Use Yahoo's India-region screener as a live fallback before
+    # displaying the temporary-unavailable message in the Admin sidebar.
+    fallback_rows = _fetch_yahoo_market_movers(group, limit)
+    if fallback_rows:
+        with _NSE_MOVER_LOCK:
+            _NSE_MOVER_CACHE[group] = {"at": now, "rows": fallback_rows}
+        print(f"[MARKET PULSE] {group}: using Yahoo India screener fallback ({len(fallback_rows)} rows)")
+        return fallback_rows
+
+    # Retain only a recent, genuine response during short source outages.
     with _NSE_MOVER_LOCK:
         cached = _NSE_MOVER_CACHE.get(group, {})
         if cached.get("rows") and now - cached.get("at", 0) < 180:
             return list(cached["rows"][:limit])
-    print(f"[MARKET PULSE] NSE {group} unavailable after retry: {last_error}")
+    print(f"[MARKET PULSE] NSE/Yahoo {group} unavailable after retry: {last_error}")
     return []
 
 
