@@ -1814,6 +1814,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     const tbody = document.getElementById('dormatTableBody');
     if (!tbody) return;
     dormatRecords = Array.isArray(list) ? list : [];
+    window.__lmsDormatRecordsForCounts = dormatRecords;
     const statusMapByClient = {};
     dormatRecords.forEach(item => {
       const cid = String(valueOf(item, 'client_id') ?? '').trim().toLowerCase();
@@ -7838,3 +7839,55 @@ window.showAllPortfolioClientsIncludingHidden=function(){
   .lms-aging-shortcut-btn{flex:0 0 auto!important;}
 }
 </style>
+
+
+<script id="lms-dormat-status-counts-current-selection">
+(function(){
+  // Recalculate only the four Dormat status count buttons from the loaded Dormat table data.
+  function updateSelectedDormatStatusCounts(){
+    const body=document.getElementById('dormatTableBody');
+    if(!body) return;
+    const records=Array.isArray(window.__lmsDormatRecordsForCounts)?window.__lmsDormatRecordsForCounts:[];
+    const search=String(document.getElementById('clientSearch')?.value||'').trim().toLowerCase();
+    const visibleIds=new Set();
+    document.querySelectorAll('#portfolioTable tbody tr').forEach(row=>{
+      if(row.style.display==='none') return;
+      const id=String(row.dataset.client||'').trim().toLowerCase();
+      if(id) visibleIds.add(id);
+    });
+    // With no Client ID search/filter, show totals for the complete Dormat table.
+    const selected=visibleIds.size ? visibleIds : null;
+    const counts={active:0,inactive:0,ad:0,dormant:0};
+    const seen=new Set();
+    records.forEach(item=>{
+      const keys=Object.keys(item||{});
+      const get=k=>{const wanted=k.replace(/[^a-z0-9]/gi,'').toLowerCase();const key=keys.find(x=>x.replace(/[^a-z0-9]/gi,'').toLowerCase()===wanted);return key?item[key]:null;};
+      const cid=String(get('client_id')??'').trim().toLowerCase();
+      if(!cid||seen.has(cid)||(selected && !selected.has(cid))) return;
+      seen.add(cid);
+      const days=Number(String(get('non_trade_days')??'').replace(/,/g,'').trim());
+      if(!Number.isFinite(days)) return;
+      if(days>=0&&days<=60) counts.active++;
+      else if(days>=61&&days<=700) counts.inactive++;
+      else if(days>=701&&days<=730) counts.ad++;
+      else if(days>730) counts.dormant++;
+    });
+    const ids={active:'dormatActiveCount',inactive:'dormatInactiveCount',ad:'dormatAdCount',dormant:'dormatDormantCount'};
+    Object.entries(ids).forEach(([key,id])=>{const el=document.getElementById(id);if(el)el.textContent=counts[key].toLocaleString('en-IN');});
+  }
+  window.__lmsUpdateSelectedDormatStatusCounts=updateSelectedDormatStatusCounts;
+  // renderDormatRows publishes the same authoritative Dormat records for this count-only calculation.
+  function bind(){
+    const search=document.getElementById('clientSearch');
+    if(search&&!search.dataset.lmsDormatCountBound){search.dataset.lmsDormatCountBound='1';search.addEventListener('input',()=>setTimeout(updateSelectedDormatStatusCounts,0));}
+    if(typeof window.filterPortfolio==='function'&&!window.filterPortfolio.__lmsDormatCountWrapped){
+      const original=window.filterPortfolio;
+      const wrapped=function(){const result=original.apply(this,arguments);setTimeout(updateSelectedDormatStatusCounts,0);return result;};
+      wrapped.__lmsDormatCountWrapped=true;window.filterPortfolio=wrapped;
+    }
+    updateSelectedDormatStatusCounts();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
+  window.addEventListener('load',()=>setTimeout(updateSelectedDormatStatusCounts,300));
+})();
+</script>
