@@ -5047,14 +5047,17 @@ def download_clients():
 # -------------------------
 def _trade_log_product(row, fallback="-"):
     row = row or {}
-    product = str(row.get("product") or fallback or "-").strip().upper()
-    if product != "-":
-        return product
-    key = str(row.get("id") or row.get("portfolio_id") or "").strip()
-    if not key:
-        return "-"
+    # The product map is the authoritative source for legacy holdings where
+    # Product is stored separately from the Supabase holdings columns.
     product_map = _load_product_map()
-    return str(product_map.get(key) or product_map.get("P:" + key) or fallback or "-").strip().upper()
+    keys = [str(row.get("id") or "").strip(), str(row.get("portfolio_id") or "").strip()]
+    for key in keys:
+        if key:
+            mapped = str(product_map.get(key) or product_map.get("P:" + key) or "").strip().upper()
+            if mapped and mapped != "-":
+                return mapped
+    product = str(row.get("product") or fallback or "-").strip().upper()
+    return product or "-"
 
 
 def _append_trade_log(side, row, *, old_values=None, new_values=None, product=None):
@@ -5195,10 +5198,19 @@ def _holding_update(key, payload):
                     if "product" in payload:
                         product = str(payload.get("product") or "").strip().upper() or "-"
                         pm = _load_product_map()
-                        sid = str(result.data[0].get("id") or candidate).strip()
+                        # Persist the product against every identifier used by the
+                        # portfolio UI/API. Older rows may be opened by portfolio_id
+                        # while the database update resolves them by the Supabase id.
+                        sid = str(result.data[0].get("id") or "").strip()
                         pid = str(result.data[0].get("portfolio_id") or "").strip()
-                        if sid: pm[sid] = product
-                        if pid: pm["P:" + pid] = product
+                        requested_key = str(key or "").strip()
+                        candidate_key = str(candidate or "").strip()
+                        for map_key in (sid, requested_key, candidate_key):
+                            if map_key:
+                                pm[map_key] = product
+                        if pid:
+                            pm[pid] = product
+                            pm["P:" + pid] = product
                         _save_product_map(pm)
                     return result.data
             except Exception as exc:
