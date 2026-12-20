@@ -1403,7 +1403,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
 <button class="btn light" onclick="clearSearch()">CLEAR SEARCH</button>
 </div>
 <div class="logbook-title-row portfolio-heading-row"><div class="portfolio-heading-left"></div></div>
-<div class="selectbar portfolio-bar"><span class="metric"><b>Visible MTM:</b> <strong id="totalMtm">0.00</strong></span><span class="metric"><b>Investment:</b> <strong id="totalInvestment">0.00</strong></span><span class="metric"><b>Total Clients:</b> <strong>{{ clients|length }}</strong></span><span class="metric"><b>Portfolio Rows:</b> <strong>{{ holdings|length }}</strong></span><span class="metric"><b>Live LTP:</b> <strong id="liveLtpStatus">STARTING...</strong></span>
+<div class="selectbar portfolio-bar"><span class="metric"><b>Visible MTM:</b> <strong id="totalMtm">0.00</strong></span><span class="metric"><b>Investment:</b> <strong id="totalInvestment">0.00</strong></span><span class="metric"><b>Total Clients:</b> <strong id="totalClientsCount">{{ clients|length }}</strong></span><span class="metric"><b>Portfolio Rows:</b> <strong id="totalPortfolioRowsCount">{{ holdings|length }}</strong></span><span class="metric"><b>Live LTP:</b> <strong id="liveLtpStatus">STARTING...</strong></span>
 <button type="button" class="btn light" id="adminGraphicalBtn" onclick="scrollToGraphicalSection()">GRAPHICAL</button><span class="client-management-inline" id="clientManagementInline" aria-label="Client search and delete tools">
   <span class="client-management-search-box">
     <input type="text" id="quickClientIdSearch" placeholder="Search Client ID" aria-label="Search Client ID" onkeydown="if(event.key==='Enter'){event.preventDefault();searchClientFromQuickBox();}">
@@ -3047,7 +3047,7 @@ window.mOpenSelectedClientFeature=function(id,title){
 let editMode=false; const $=id=>document.getElementById(id);
 function money(n){return Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function visibleRows(){return [...document.querySelectorAll('#portfolioTable tbody tr')].filter(r=>r.style.display!=='none')}
-function updateTotal(){let t=0,inv=0;visibleRows().forEach(r=>{t+=Number(r.querySelector('[data-mtm]')?.dataset.mtm||0);const qty=Number(r.cells[7]?.textContent?.replace(/,/g,'')||0);const buy=Number(r.cells[8]?.textContent?.replace(/,/g,'')||0);inv+=qty*buy;});$('totalMtm').textContent=money(t);if($('totalInvestment')) $('totalInvestment').textContent=money(inv);}
+function updateTotal(){let t=0,inv=0;const rows=visibleRows();const clients=new Set();rows.forEach(r=>{t+=Number(r.querySelector('[data-mtm]')?.dataset.mtm||0);const qty=Number(r.cells[7]?.textContent?.replace(/,/g,'')||0);const buy=Number(r.cells[8]?.textContent?.replace(/,/g,'')||0);inv+=qty*buy;const cid=String(r.dataset.client||r.cells[1]?.textContent||'').trim().toLowerCase();if(cid)clients.add(cid);});$('totalMtm').textContent=money(t);if($('totalInvestment')) $('totalInvestment').textContent=money(inv);const clientCount=$('totalClientsCount');if(clientCount)clientCount.textContent=clients.size.toLocaleString('en-IN');const rowCount=$('totalPortfolioRowsCount');if(rowCount)rowCount.textContent=rows.length.toLocaleString('en-IN');}
 function filterPortfolio(){
  const c=$('clientSearch').value.trim().toLowerCase(), s=$('symbolSearch').value.trim().toLowerCase(),
        p=$('productSearch').value.trim().toLowerCase(), e=$('exchangeSearch').value.trim().toLowerCase();
