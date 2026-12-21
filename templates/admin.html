@@ -1813,21 +1813,25 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     dormatOnlyMissingPortfolio = false;
     window.filterDormatTable();
   };
+  window.showDormatStatus = function(status) {
+    if (!Object.prototype.hasOwnProperty.call(dormatStatusButtons, status)) return;
+    dormatStatusFilter = status;
+    dormatWishesFilter = false;
+    dormatOnlyMissingPortfolio = false;
+    const search = document.getElementById('dormatTableSearch');
+    if (search) search.value = '';
+    window.filterDormatTable();
+    const card = document.getElementById('dormatDetailsCard');
+    if (card) card.scrollIntoView({behavior: 'smooth', block: 'start'});
+  };
+
   function bindDormatStatusShortcuts() {
     Object.entries(dormatStatusButtons).forEach(([key, id]) => {
       const btn = document.getElementById(id);
-      if (!btn || btn.dataset.dormatFilterBound) return;
-      btn.dataset.dormatFilterBound = '1';
-      btn.addEventListener('click', () => {
-        dormatStatusFilter = key;
-        dormatWishesFilter = false;
-        dormatOnlyMissingPortfolio = false;
-        const search = document.getElementById('dormatTableSearch');
-        if (search) search.value = '';
-        window.filterDormatTable();
-        const card = document.getElementById('dormatDetailsCard');
-        if (card) card.scrollIntoView({behavior: 'smooth', block: 'start'});
-      });
+      if (!btn) return;
+      // Use one explicit click handler for the main count; the bracketed
+      // outside-portfolio count keeps its separate, stopPropagation handler.
+      btn.onclick = () => window.showDormatStatus(key);
     });
   }
 
