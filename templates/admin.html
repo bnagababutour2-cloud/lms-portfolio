@@ -1587,6 +1587,7 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
       <button type="button" class="btn light" style="padding:3px 5px;font-size:9.5px;border-radius:5px;line-height:1.15;background:#fef08a;color:#854d0e;border-color:#eab308" data-logcat="inv-50" onclick="setLogbookCatFilter('inv-50',this)">50</button>
       {% if can_manage %}<button type="button" class="btn" style="padding:3px 7px;font-size:9.5px;border-radius:5px;line-height:1.15;background:#052d70;color:#fff;white-space:nowrap" onclick="window.openTradeLogsSplit(document.getElementById('logbookSelectedClient').textContent.replace('Client: ','').trim())">VIEW CLIENT LOGS ▸</button>{% endif %}
       <span class="pill" id="logbookClientCount" style="padding:3px 8px;font-size:10px;line-height:1.15;white-space:nowrap">0 clients</span>
+      <button type="button" class="btn light" id="adminClearAllSearchesBtn" style="padding:3px 7px;font-size:9px;border-radius:5px;line-height:1.15;white-space:nowrap" onclick="window.clearAllAdminSearchesFromMain()">CLEAR SEARCH</button>
       <button type="button" class="btn" style="padding:3px 8px;font-size:9.5px;border-radius:5px;line-height:1.15;background:#0b55b5;color:#fff;white-space:nowrap" onclick="window.scrollTo({top:0,behavior:'smooth'})">MAIN</button>
     </div>
   </div>
@@ -7945,6 +7946,37 @@ window.showAllPortfolioClientsIncludingHidden=function(){
 };
 </script>
 
+
+<script id="admin-additional-clear-all-searches">
+(function(){
+  window.clearAllAdminSearchesFromMain = function(){
+    const searchIds = [
+      'clientSearch','symbolSearch','productSearch','exchangeSearch',
+      'quickClientIdSearch','multiClientSearch','logbookClientSearchInput',
+      'mobileLogbookSymbolSearch','dormatTableSearch','finTableSearch',
+      'agingTableSearch','aging90DaysTableSearch','agingDobSearch'
+    ];
+    searchIds.forEach(function(id){
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.value = '';
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+
+    // Reuse the existing main clear routine so its established portfolio
+    // filter/reset behavior remains the single source of truth.
+    if(typeof window.clearSearch === 'function') window.clearSearch();
+    if(typeof window.clearMobileLogbookSymbolSearch === 'function') window.clearMobileLogbookSymbolSearch();
+    if(typeof window.searchLogbookClients === 'function') window.searchLogbookClients();
+    if(typeof window.filterDormatTable === 'function') window.filterDormatTable();
+    if(typeof window.filterFinancialTable === 'function') window.filterFinancialTable();
+    if(typeof window.filterAgingTable === 'function') window.filterAgingTable();
+    if(typeof window.filterAging90DaysTable === 'function') window.filterAging90DaysTable();
+    if(typeof window.syncLogbookClientFromMainSearch === 'function') window.syncLogbookClientFromMainSearch('');
+  };
+})();
+</script>
 </body></html>
 
 <style id="lms-dob-one-line-adjustment">
