@@ -378,53 +378,6 @@
   flex-shrink:0;
 }
 
-/* Improvement 7: Screener.in Split-Screen Desktop View */
-@media(min-width:1024px){
-  body.screener-split-open .container{
-    max-width:calc(100vw - min(1700px,90vw)) !important;
-    margin-left:14px !important;
-    margin-right:min(1690px,89vw) !important;
-    transition:all .2s ease;
-  }
-}
-#screenerSplitDrawer{
-  position:fixed;
-  top:0;
-  right:0;
-  width:min(1680px,88vw);
-  max-width:100vw;
-  height:100vh;
-  background:#fff;
-  border-left:2px solid #052d70;
-  box-shadow:-8px 0 28px rgba(5,45,112,.16);
-  z-index:100000;
-  display:none;
-  flex-direction:column;
-}
-body.screener-split-open #screenerSplitDrawer{display:flex;}
-@media(min-width:1024px) and (max-width:1500px){body.screener-split-open .container{max-width:calc(100vw - 89vw)!important;margin-right:89vw!important}#screenerSplitDrawer{width:88vw}}
-.screener-ratios-grid{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:8px;
-  margin-top:10px;
-}
-.screener-ratio-item{
-  background:#f6faff;
-  border:1px solid #d8e4f0;
-  border-radius:7px;
-  padding:7px 9px;
-}
-.screener-ratio-item small{display:block;color:#5a718a;font-size:10px;font-weight:700;}
-.screener-ratio-item strong{display:block;color:#052d70;font-size:13px;margin-top:2px;}
-.portfolio-symbol-link{
-  color:#052d70;
-  font-weight:800;
-  text-decoration:none;
-  cursor:pointer;
-}
-.portfolio-symbol-link:hover{color:#0b55b5;background:#eef5ff;}
-
 /* Trade Logs History Right-Side Split Drawer */
 @media(min-width:1024px){
   body.tradelogs-split-open .container{
@@ -1743,21 +1696,6 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
         <tr><td colspan="9" style="text-align:center;padding:16px;color:#60748a">No dormat records loaded yet.</td></tr>
       </tbody>
     </table>
-  </div>
-</div>
-<div class="card" id="inlineScreenerCard" style="padding:0;overflow:hidden;margin-bottom:0;min-width:0">
-  <div style="background:#052d70;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-    <div style="min-width:0;display:flex;align-items:center;gap:10px">
-      <strong style="font-size:14px;letter-spacing:.4px">STOCK SCREENER &amp; FUNDAMENTALS</strong>
-      <span id="inlineScrActiveSym" class="pill" style="background:rgba(255,255,255,.16);color:#ffd21c;border:0;padding:3px 9px;font-size:11px">SUZLON</span>
-    </div>
-    <div style="display:flex;gap:6px;flex-shrink:0;align-items:center">
-      <a id="inlineScrExtLink" href="https://www.screener.in/company/SUZLON/consolidated/" target="_blank" rel="noopener noreferrer"
-         style="background:#fff;color:#052d70;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none">Open Screener.in ↗</a>
-    </div>
-  </div>
-  <div style="width:100%;height:780px;background:#f4f6f9">
-    <iframe id="inlineScreenerFrame" title="Stock Screener & Fundamentals" src="/screener-window?symbol=SUZLON" style="width:100%;height:100%;border:0;display:block"></iframe>
   </div>
 </div>
 </div><style id="screener-dormat-side-by-side-style">
@@ -4794,79 +4732,6 @@ window.setLogbookFilter=async function(filter,button){
  ensureServerRecency().then(()=>renderLogbookClients());
 })();
 
-// ===== IMPROVEMENT 7: SCREENER.IN SPLIT-SCREEN DESKTOP DRAWER =====
-(function(){
-  if(document.getElementById('screenerSplitDrawer')) return;
-  const drawer=document.createElement('aside');
-  drawer.id='screenerSplitDrawer';
-  drawer.innerHTML=`
-    <div style="background:#052d70;color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-      <div style="min-width:0">
-        <div style="font-size:10px;letter-spacing:.6px;opacity:.85;font-weight:800">SCREENER.IN LIVE FUNDAMENTALS</div>
-        <strong id="scrDrawerTitle" style="font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</strong>
-      </div>
-      <div style="display:flex;gap:6px;flex-shrink:0">
-        <a id="scrDrawerExtLink" href="https://www.screener.in/" target="_blank" rel="noopener noreferrer"
-           style="background:#fff;color:#052d70;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none">Open Full ↗</a>
-        <button type="button" onclick="window.closeScreenerSplit()"
-                style="background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:6px;padding:5px 9px;font-weight:800;cursor:pointer">✕</button>
-      </div>
-    </div>
-    <div id="scrDrawerBody" style="padding:0;overflow:hidden;flex:1;font-size:12px;color:#0f172a">
-      <iframe id="scrDrawerFrame" title="Stock screener" style="width:100%;height:100%;border:0;display:block" src="about:blank"></iframe>
-    </div>`;
-  document.body.appendChild(drawer);
-
-  const cache={};
-  let activeSym='';
-
-  window.closeScreenerSplit=function(){
-    document.body.classList.remove('screener-split-open');
-    activeSym='';
-  };
-
-  window.openScreenerSplit=async function(rawSym){
-    const sym=String(rawSym||'').trim().toUpperCase().replace(/\.(NS|BO)$/i,'');
-    if(!/^[A-Z0-9&._-]{1,20}$/.test(sym)) return;
-    const inlineCard=document.getElementById('inlineScreenerCard');
-    const inlineFrame=document.getElementById('inlineScreenerFrame');
-    const inlineBadge=document.getElementById('inlineScrActiveSym');
-    const inlineExt=document.getElementById('inlineScrExtLink');
-    const fallbackUrl=`https://www.screener.in/company/${sym}/consolidated/`;
-    if(inlineBadge) inlineBadge.textContent=sym;
-    if(inlineExt) inlineExt.href=fallbackUrl;
-    if(inlineFrame){
-      if(inlineFrame.dataset.symbol!==sym){
-        inlineFrame.dataset.symbol=sym;
-        inlineFrame.src=`/screener-window?symbol=${encodeURIComponent(sym)}`;
-      }
-      if(inlineCard) inlineCard.scrollIntoView({behavior:'smooth',block:'start'});
-      return;
-    }
-    document.body.classList.add('screener-split-open');
-    const titleEl=document.getElementById('scrDrawerTitle');
-    const linkEl=document.getElementById('scrDrawerExtLink');
-    const frame=document.getElementById('scrDrawerFrame');
-    if(titleEl) titleEl.textContent=sym;
-    if(linkEl) linkEl.href=fallbackUrl;
-    if(activeSym===sym && frame && frame.dataset.symbol===sym) return;
-    activeSym=sym;
-    if(frame){
-      frame.dataset.symbol=sym;
-      frame.src=`/screener-window?symbol=${encodeURIComponent(sym)}`;
-    }
-  };
-
-  document.addEventListener('click',function(e){
-    const td=e.target.closest('#portfolioTable tbody td');
-    if(!td || td.cellIndex!==2) return;
-    const sym=td.dataset.symbol||td.textContent.trim();
-    window.openScreenerSplit(sym);
-  });
-})();
-
-
-
 // Responsive mobile client analytics panel; reuses the supervisor-scoped API.
 (function(){
  const colors=['#0b55b5','#16a05a','#e0a400','#8b5cf6','#e05d44','#0891b2','#64748b','#db2777'];
@@ -5100,8 +4965,6 @@ if(mobileSymbolInput){
   };
 
   window.openTradeLogsSplit = function(prefillClient){
-    // Close Screener drawer if open so right-side drawers don't overlap
-    if(typeof window.closeScreenerSplit === 'function') window.closeScreenerSplit();
     document.body.classList.add('tradelogs-split-open');
     if(prefillClient && prefillClient !== 'No client selected'){
       const inp = document.getElementById('tlogClientFilter');
@@ -5121,15 +4984,6 @@ if(mobileSymbolInput){
     combinedLogs.forEach(x => lines.push([x.timestamp, x.client_id, x.symbol, x.side, x.product, x.exchange, x.qty, x.price, x.source].map(csvEscape).join(',')));
     downloadText(lines.join('\n'), 'lms_trade_logs_history.csv');
   };
-
-  // Ensure opening Screener split automatically closes Trade Logs drawer so right side stays clean
-  const origOpenScreener = window.openScreenerSplit;
-  if(typeof origOpenScreener === 'function'){
-    window.openScreenerSplit = function(sym){
-      window.closeTradeLogsSplit();
-      return origOpenScreener.apply(this, arguments);
-    };
-  }
 })();
 
 </script>
@@ -5171,7 +5025,7 @@ if(mobileSymbolInput){
       el.innerHTML = list.slice(0,5).map(item => {
         const up = Number(item.pct) >= 0;
         const sub = isVol ? `Vol: ${item.vol || '-'}` : (item.name || 'NSE');
-        return `<div class="market-stock-card" style="cursor:pointer" onclick="if(typeof window.openScreenerSplit==='function')window.openScreenerSplit('${item.symbol}')">
+        return `<div class="market-stock-card">
           <div class="market-stock-info"><b>${item.symbol}</b><small>${sub}</small></div>
           <div class="market-stock-price">₹${fmtNum(item.price)}<span class="${up?'mkt-up':'mkt-down'}">${up?'+':''}${Number(item.pct).toFixed(2)}%</span></div>
         </div>`;
@@ -5404,7 +5258,6 @@ body.bse-alerts-split-open #bseAlertsSplitDrawer{display: flex;}
 
   let bseAlertsTimer = null;
   window.openBseAlertsSplit = function(){
-    if(typeof window.closeScreenerSplit === 'function') window.closeScreenerSplit();
     if(typeof window.closeTradeLogsSplit === 'function') window.closeTradeLogsSplit();
     
     document.body.classList.add('bse-alerts-split-open');
@@ -5536,7 +5389,6 @@ body.bse-alerts-split-open #bseAlertsSplitDrawer{display: flex;}
         <div class="bse-alert-desc">${item.details}</div>
         <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center">
           <a href="https://www.bseindia.com/stock-share-price/${(item.symbol||'').toLowerCase()}/" target="_blank" rel="noopener noreferrer" style="color:#0b55b5;font-weight:800;font-size:11px;text-decoration:none">View Filing on BSE ↗</a>
-          <a href="https://www.screener.in/company/${item.symbol}/" target="_blank" rel="noopener noreferrer" style="color:#64748b;font-weight:700;font-size:10px;text-decoration:none">Screener ↗</a>
         </div>
       </div>`;
     }).join('');
