@@ -1703,6 +1703,21 @@ body.admin-full-view .admin-full-view-right #aging90DaysDetailsCard .table-wrap{
     </table>
   </div>
 </div>
+<div class="card" id="upiDetailsCard" style="margin-bottom:0;display:flex;flex-direction:column;min-width:0">
+  <div class="logbook-title-row" style="margin-bottom:10px">
+    <div>
+      <div class="title" style="margin:0">UPI Details</div>
+      <div class="sub">UPI IDs for the Client ID entered in the main search</div>
+    </div>
+    <span class="pill" id="upiTableCount">Enter a Client ID</span>
+  </div>
+  <div class="table-wrap" style="max-height:420px;flex:1">
+    <table id="upiTable" style="min-width:620px">
+      <thead><tr><th>id</th><th>client_id</th><th>upi_id</th><th>created_at</th></tr></thead>
+      <tbody id="upiTableBody"><tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">Enter a Client ID in the main search.</td></tr></tbody>
+    </table>
+  </div>
+</div>
 </div><style id="screener-dormat-side-by-side-style">
 @media(max-width:1100px){
   .screener-dormat-row{grid-template-columns:1fr!important}
@@ -4735,6 +4750,7 @@ window.setLogbookFilter=async function(filter,button){
 
  window.syncLogbookClientFromMainSearch=function(rawClientId){
    const clientId=String(rawClientId||'').trim();
+   if(typeof window.syncUpiDetailsFromMainSearch==='function') window.syncUpiDetailsFromMainSearch(clientId);
    const finSearchInput=document.getElementById('finTableSearch');
    const logbookSearchInput=document.getElementById('logbookClientSearchInput');
 
@@ -7989,6 +8005,44 @@ window.showAllPortfolioClientsIncludingHidden=function(){
     if(typeof window.filterAgingTable === 'function') window.filterAgingTable();
     if(typeof window.filterAging90DaysTable === 'function') window.filterAging90DaysTable();
     if(typeof window.syncLogbookClientFromMainSearch === 'function') window.syncLogbookClientFromMainSearch('');
+  };
+})();
+</script>
+
+<script id="upi-details-main-search-script">
+(function(){
+  const body=document.getElementById('upiTableBody');
+  const count=document.getElementById('upiTableCount');
+  if(!body||!count)return;
+  let requestNo=0;
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  window.syncUpiDetailsFromMainSearch=async function(rawClientId){
+    const cid=String(rawClientId||'').trim();
+    const req=++requestNo;
+    if(!cid){
+      body.innerHTML='<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">Enter a Client ID in the main search.</td></tr>';
+      count.textContent='Enter a Client ID';
+      return;
+    }
+    body.innerHTML='<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">Loading UPI details...</td></tr>';
+    count.textContent='Loading...';
+    try{
+      const res=await fetch('/api/admin/upi-details?client_id='+encodeURIComponent(cid)+'&_='+Date.now(),{credentials:'same-origin',cache:'no-store'});
+      const data=await res.json();
+      if(req!==requestNo)return;
+      if(!res.ok||!data.success)throw new Error(data.message||'Unable to load UPI details');
+      const rows=Array.isArray(data.records)?data.records:[];
+      if(!rows.length){
+        body.innerHTML='<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">No UPI details found for '+esc(cid)+'.</td></tr>';
+      }else{
+        body.innerHTML=rows.map(r=>'<tr><td>'+esc(r.id)+'</td><td>'+esc(r.client_id)+'</td><td>'+esc(r.upi_id)+'</td><td>'+esc(r.created_at)+'</td></tr>').join('');
+      }
+      count.textContent=rows.length+' record'+(rows.length===1?'':'s');
+    }catch(err){
+      if(req!==requestNo)return;
+      body.innerHTML='<tr><td colspan="4" style="text-align:center;padding:16px;color:#b42318">Could not load UPI details: '+esc(err.message||err)+'</td></tr>';
+      count.textContent='Load error';
+    }
   };
 })();
 </script>
