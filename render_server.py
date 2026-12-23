@@ -3026,14 +3026,14 @@ BSE_MASTER_FILE = os.path.join(
 )
 
 # Target refresh interval between cycles.
-BSE_LTP_UPDATE_INTERVAL = 5
+BSE_LTP_UPDATE_INTERVAL = 2
 
 # Number of simultaneous market-data requests.
 # 8 is deliberately kept moderate to avoid excessive exchange requests.
-LTP_FETCH_WORKERS = 32
+LTP_FETCH_WORKERS = 48
 
 # Number of simultaneous database updates.
-LTP_DB_WORKERS = 2
+LTP_DB_WORKERS = 6
 
 _BSE_CODE_MAP = None
 _BSE_CODE_MAP_LOCK = threading.Lock()
@@ -3160,7 +3160,7 @@ def _get_yahoo_ltp(symbol, exchange):
                     "interval": "1m",
                     "includePrePost": "false",
                 },
-                timeout=4,
+                timeout=2.2,
             )
             response.raise_for_status()
 
@@ -3956,34 +3956,79 @@ def _refresh_bse_ltp_once():
             )
 
         # ----------------------------------------------------
-        # STEP 4: UPDATE DATABASE IN PARALLEL
+        # STEP 4: UPDATE DATABASE (FAST BATCHED / PARALLEL)
         # ----------------------------------------------------
         updated_count = 0
 
         if update_items:
-            with concurrent.futures.ThreadPoolExecutor(
-                max_workers=LTP_DB_WORKERS
-            ) as executor:
-
-                futures = [
-                    executor.submit(
-                        _update_one_holding_ltp,
-                        item
-                    )
-                    for item in update_items
-                ]
-
-                for future in concurrent.futures.as_completed(
-                    futures
-                ):
+            if DATABASE_URL:
+                try:
+                    import psycopg2
+                    from psycopg2.extras import execute_values
+                    pool = _get_postgres_connection_pool(DATABASE_URL)
+                    con = pool.getconn()
                     try:
-                        if future.result():
-                            updated_count += 1
-                    except Exception as exc:
-                        print(
-                            f"[LTP] Database worker error: "
-                            f"{exc}"
+                        batch_rows = [
+                            (
+                                int(row.get("id")),
+                                float(ltp),
+                                float(row.get("quantity") or 0) * float(ltp),
+                                (float(ltp) - float(row.get("buy_price") or 0)) * float(row.get("quantity") or 0),
+                            )
+                            for row, ltp in update_items
+                            if row.get("id") is not None
+                        ]
+                        if batch_rows:
+                            with con.cursor() as cur:
+                                execute_values(
+                                    cur,
+                                    """
+                                    UPDATE "holdings" AS h
+                                    SET "ltp" = v.ltp::numeric,
+                                        "market_value" = v.market_value::numeric,
+                                        "pnl" = v.pnl::numeric
+                                    FROM (VALUES %s) AS v(id, ltp, market_value, pnl)
+                                    WHERE h."id" = v.id::bigint
+                                    """,
+                                    batch_rows,
+                                    page_size=500,
+                                )
+                            con.commit()
+                            updated_count = len(batch_rows)
+                    finally:
+                        try:
+                            con.rollback()
+                        except Exception:
+                            pass
+                        pool.putconn(con)
+                except Exception as exc:
+                    print(f"[LTP] Batch Postgres update fallback: {exc}")
+                    updated_count = 0
+
+            if updated_count == 0:
+                with concurrent.futures.ThreadPoolExecutor(
+                    max_workers=LTP_DB_WORKERS
+                ) as executor:
+
+                    futures = [
+                        executor.submit(
+                            _update_one_holding_ltp,
+                            item
                         )
+                        for item in update_items
+                    ]
+
+                    for future in concurrent.futures.as_completed(
+                        futures
+                    ):
+                        try:
+                            if future.result():
+                                updated_count += 1
+                        except Exception as exc:
+                            print(
+                                f"[LTP] Database worker error: "
+                                f"{exc}"
+                            )
 
         failed_prices = len(unique_symbols) - len(price_cache)
 
