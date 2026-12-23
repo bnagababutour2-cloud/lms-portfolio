@@ -1973,6 +1973,47 @@ def admin_dormat_details():
         }), 500
 
 
+
+
+# ============================================================
+# ADMIN: READ-ONLY UPI DETAILS FOR ONE CLIENT
+# ============================================================
+@app.route("/api/admin/upi-details", methods=["GET"])
+def admin_upi_details():
+    account, auth_error = _require_supervisor()
+    if auth_error:
+        return auth_error
+    db_error = _require_db()
+    if db_error:
+        return db_error
+
+    client_id = str(request.args.get("client_id") or "").strip()
+    if not client_id:
+        return jsonify({"success": True, "records": [], "count": 0})
+
+    supervisor_id = session.get("supervisor_id")
+    if not _supervisor_can_view(supervisor_id, client_id):
+        return jsonify({"success": True, "records": [], "count": 0})
+
+    try:
+        result = (
+            supabase.table("upi")
+            .select("id,client_id,upi_id,created_at")
+            .ilike("client_id", client_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        records = result.data or []
+        response = jsonify({"success": True, "records": records, "count": len(records)})
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({"success": False, "records": [], "message": "Could not load UPI details from the Supabase upi table.", "error": str(exc)}), 500
+
+
 # ============================================================
 # ADMIN: COUNTS FROM THE SUPABASE DORMAT TABLE
 # Read-only endpoint; does not change existing client or portfolio logic.
