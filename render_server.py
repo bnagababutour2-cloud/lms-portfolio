@@ -856,7 +856,7 @@ class _PostgresQuery:
         allowed_tables = {
             "admin_otp_codes", "admins", "aging", "aging_90days", "brk",
             "client_financial_details", "client_financial_details_ordered",
-            "clients", "dormat", "holdings", "profit_milestone_log", "symbol_master", "trade_logs"
+            "clients", "dormat", "holdings", "profit_milestone_log", "symbol_master", "trade_logs", "upi"
         }
         if self.table not in allowed_tables:
             raise RuntimeError(f"Unsupported table: {self.table}")
@@ -1988,24 +1988,35 @@ def admin_upi_details():
         return db_error
 
     client_id = str(request.args.get("client_id") or "").strip()
-    if not client_id:
-        return jsonify({"success": True, "records": [], "count": 0})
-
     supervisor_id = session.get("supervisor_id")
-    if not _supervisor_can_view(supervisor_id, client_id):
-        return jsonify({"success": True, "records": [], "count": 0})
 
     try:
-        # Exact Client ID lookup; keep the response small and avoid an unnecessary
-        # server-side sort so this lightweight details table returns promptly.
-        result = (
+        # With an empty main search, show every UPI record the logged-in
+        # supervisor is permitted to view. With a Client ID, filter to that ID.
+        query = (
             supabase.table("upi")
             .select("id,client_id,upi_id,created_at")
-            .eq("client_id", client_id)
-            .limit(100)
-            .execute()
+            .order("created_at", desc=True)
         )
-        records = result.data or []
+        if client_id:
+            if not _supervisor_can_view(supervisor_id, client_id):
+                return jsonify({"success": True, "records": [], "count": 0})
+            query = query.ilike("client_id", client_id)
+
+        records = []
+        page_size = 1000
+        start = 0
+        while True:
+            result = query.range(start, start + page_size - 1).execute()
+            page = result.data or []
+            for row in page:
+                row_client_id = str(row.get("client_id") or "").strip()
+                if row_client_id and _supervisor_can_view(supervisor_id, row_client_id):
+                    records.append(row)
+            if len(page) < page_size:
+                break
+            start += page_size
+
         response = jsonify({"success": True, "records": records, "count": len(records)})
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
@@ -2013,8 +2024,12 @@ def admin_upi_details():
         return response
     except Exception as exc:
         traceback.print_exc()
-        return jsonify({"success": False, "records": [], "message": "Could not load UPI details from the Supabase upi table.", "error": str(exc)}), 500
-
+        return jsonify({
+            "success": False,
+            "records": [],
+            "message": "Could not load UPI details from the Supabase upi table.",
+            "error": str(exc),
+        }), 500
 
 # ============================================================
 # ADMIN: COUNTS FROM THE SUPABASE DORMAT TABLE
