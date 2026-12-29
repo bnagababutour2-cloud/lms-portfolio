@@ -8011,39 +8011,108 @@ window.showAllPortfolioClientsIncludingHidden=function(){
 
 <script id="upi-details-main-search-script">
 (function(){
-  const body=document.getElementById('upiTableBody');
-  const count=document.getElementById('upiTableCount');
-  if(!body||!count)return;
-  let requestNo=0;
-  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  window.syncUpiDetailsFromMainSearch=async function(rawClientId){
-    const cid=String(rawClientId||'').trim();
-    const req=++requestNo;
-    if(!cid){
-      body.innerHTML='<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">Enter a Client ID in the main search.</td></tr>';
-      count.textContent='Enter a Client ID';
-      return;
+  const body = document.getElementById('upiTableBody');
+  const count = document.getElementById('upiTableCount');
+  const mainInput = document.getElementById('clientSearch');
+  if (!body || !count || !mainInput) return;
+
+  let requestNo = 0;
+  let activeController = null;
+  let debounceTimer = null;
+  let lastClientId = null;
+  let activePromise = null;
+
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  }[c]));
+
+  window.syncUpiDetailsFromMainSearch = function(rawClientId){
+    const cid = String(rawClientId || '').trim();
+
+    if (!cid) {
+      requestNo++;
+      lastClientId = '';
+      activePromise = null;
+      if (activeController) activeController.abort();
+      activeController = null;
+      body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">Enter a Client ID in the main search.</td></tr>';
+      count.textContent = 'Enter a Client ID';
+      return Promise.resolve();
     }
-    body.innerHTML='<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">Loading UPI details...</td></tr>';
-    count.textContent='Loading...';
-    try{
-      const res=await fetch('/api/admin/upi-details?client_id='+encodeURIComponent(cid)+'&_='+Date.now(),{credentials:'same-origin',cache:'no-store'});
-      const data=await res.json();
-      if(req!==requestNo)return;
-      if(!res.ok||!data.success)throw new Error(data.message||'Unable to load UPI details');
-      const rows=Array.isArray(data.records)?data.records:[];
-      if(!rows.length){
-        body.innerHTML='<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">No UPI details found for '+esc(cid)+'.</td></tr>';
-      }else{
-        body.innerHTML=rows.map(r=>'<tr><td>'+esc(r.id)+'</td><td>'+esc(r.client_id)+'</td><td>'+esc(r.upi_id)+'</td><td>'+esc(r.created_at)+'</td></tr>').join('');
+
+    // Avoid duplicate API calls when the main search and existing dashboard
+    // synchronization both notify this table for the same Client ID.
+    if (cid === lastClientId && activePromise) return activePromise;
+    if (cid === lastClientId && !activePromise) return Promise.resolve();
+
+    lastClientId = cid;
+    const req = ++requestNo;
+    if (activeController) activeController.abort();
+
+    const controller = new AbortController();
+    activeController = controller;
+    body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">Loading UPI details...</td></tr>';
+    count.textContent = 'Loading...';
+
+    activePromise = (async function(){
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch(
+          '/api/admin/upi-details?client_id=' + encodeURIComponent(cid) + '&_=' + Date.now(),
+          { credentials:'same-origin', cache:'no-store', signal:controller.signal }
+        );
+
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+
+        if (req !== requestNo) return;
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || data.error || ('UPI request failed (HTTP ' + response.status + ')'));
+        }
+
+        const rows = Array.isArray(data.records) ? data.records : [];
+        if (!rows.length) {
+          body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:16px;color:#60748a">No UPI details found for ' + esc(cid) + '.</td></tr>';
+        } else {
+          body.innerHTML = rows.map(r =>
+            '<tr><td>' + esc(r.id) + '</td><td>' + esc(r.client_id) +
+            '</td><td>' + esc(r.upi_id) + '</td><td>' + esc(r.created_at) + '</td></tr>'
+          ).join('');
+        }
+        count.textContent = rows.length + ' record' + (rows.length === 1 ? '' : 's');
+      } catch (error) {
+        if (req !== requestNo) return;
+        const message = error && error.name === 'AbortError'
+          ? 'UPI request timed out. Check Supabase service availability and try again.'
+          : (error && error.message ? error.message : String(error));
+        body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:16px;color:#b42318">' + esc(message) + '</td></tr>';
+        count.textContent = 'Load error';
+      } finally {
+        clearTimeout(timeout);
+        if (req === requestNo) {
+          activeController = null;
+          activePromise = null;
+        }
       }
-      count.textContent=rows.length+' record'+(rows.length===1?'':'s');
-    }catch(err){
-      if(req!==requestNo)return;
-      body.innerHTML='<tr><td colspan="4" style="text-align:center;padding:16px;color:#b42318">Could not load UPI details: '+esc(err.message||err)+'</td></tr>';
-      count.textContent='Load error';
-    }
+    })();
+
+    return activePromise;
   };
+
+  function queueMainSearchSync(){
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      window.syncUpiDetailsFromMainSearch(mainInput.value);
+    }, 180);
+  }
+
+  // Directly bind the main search so UPI loading does not depend on the
+  // Logbook/analytics synchronization chain.
+  mainInput.addEventListener('input', queueMainSearchSync);
+  mainInput.addEventListener('change', queueMainSearchSync);
+
+  // Respect a Client ID already present when the Admin page opens.
+  if (mainInput.value.trim()) queueMainSearchSync();
 })();
 </script>
 </body></html>
