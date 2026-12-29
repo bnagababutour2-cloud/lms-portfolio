@@ -8169,3 +8169,69 @@ window.showAllPortfolioClientsIncludingHidden=function(){
   window.addEventListener('load',()=>setTimeout(updateSelectedDormatStatusCounts,300));
 })();
 </script>
+
+
+<!-- Targeted fix: keep UPI Details and Dormat Details synchronized with the main Client ID search. -->
+<script id="lms-main-search-upi-dormat-sync-fix">
+(function(){
+  const mainInput = document.getElementById('clientSearch');
+  if (!mainInput || mainInput.dataset.lmsUpiDormatSyncBound === '1') return;
+  mainInput.dataset.lmsUpiDormatSyncBound = '1';
+
+  let syncTimer = null;
+  let lastClientId = null;
+
+  function syncClientDetails(skipUpi){
+    const clientId = String(mainInput.value || '').trim();
+    if (clientId === lastClientId) return;
+    lastClientId = clientId;
+
+    // UPI Details: use the existing read-only Supabase API and existing renderer.
+    if (!skipUpi && typeof window.syncUpiDetailsFromMainSearch === 'function') {
+      window.syncUpiDetailsFromMainSearch(clientId);
+    }
+
+    // Dormat Details: apply the same Client ID to the existing Dormat table filter.
+    const dormatInput = document.getElementById('dormatTableSearch');
+    if (dormatInput) {
+      dormatInput.value = clientId;
+      if (typeof window.clearDormatTableFilters === 'function') {
+        // Clear only the Dormat table's previous shortcut filters, then apply this client.
+        window.clearDormatTableFilters();
+        dormatInput.value = clientId;
+      }
+      if (typeof window.filterDormatTable === 'function') {
+        window.filterDormatTable();
+      }
+    }
+  }
+
+  function scheduleSync(){
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncClientDetails, 180);
+  }
+
+  ['input','change','keyup'].forEach(function(eventName){
+    mainInput.addEventListener(eventName, scheduleSync);
+  });
+
+  // Also synchronize when existing page logic updates the main search programmatically.
+  const originalSync = window.syncLogbookClientFromMainSearch;
+  if (typeof originalSync === 'function' && !originalSync.__lmsUpiDormatWrapped) {
+    const wrappedSync = function(clientId){
+      const result = originalSync.apply(this, arguments);
+      const value = String(clientId || '').trim();
+      if (mainInput.value.trim() !== value) mainInput.value = value;
+      lastClientId = null;
+      syncClientDetails(true);
+      return result;
+    };
+    wrappedSync.__lmsUpiDormatWrapped = true;
+    window.syncLogbookClientFromMainSearch = wrappedSync;
+  }
+
+  // Initial page state, including a search value restored by the browser.
+  scheduleSync();
+})();
+</script>
+
