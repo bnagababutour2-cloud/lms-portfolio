@@ -1996,11 +1996,13 @@ def admin_upi_details():
         return jsonify({"success": True, "records": [], "count": 0})
 
     try:
+        # Exact Client ID lookup; keep the response small and avoid an unnecessary
+        # server-side sort so this lightweight details table returns promptly.
         result = (
             supabase.table("upi")
             .select("id,client_id,upi_id,created_at")
-            .ilike("client_id", client_id)
-            .order("created_at", desc=True)
+            .eq("client_id", client_id)
+            .limit(100)
             .execute()
         )
         records = result.data or []
