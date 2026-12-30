@@ -1995,7 +1995,7 @@ def admin_upi_details():
         # supervisor is permitted to view. With a Client ID, filter to that ID.
         query = (
             supabase.table("upi")
-            .select("id,client_id,upi_id,created_at")
+            .select("client_id,upi_id,created_at")
             .order("created_at", desc=True)
         )
         if client_id:
